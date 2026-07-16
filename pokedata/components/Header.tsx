@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "../lib/supabase";
-import { LogOut, Award, Database, Swords, Archive, LayoutDashboard, X, Search, Sparkles } from "lucide-react";
+import { LogOut, Award, Database, Swords, Archive, LayoutDashboard, X, Search, Sparkles, ShieldAlert } from "lucide-react";
 import { useUser } from "../contexts/UserContext";
 
 export default function Header() {
@@ -16,6 +16,19 @@ export default function Header() {
   const [search, setSearch] = useState("");
   const [isShiny, setIsShiny] = useState(false);
   const [pokeList, setPokeList] = useState<any[]>([]);
+
+  // Definição Base dos Links
+  const baseNavLinks = [
+    { name: "Painel", path: "/dashboard", icon: <LayoutDashboard size={20} className="md:w-5 md:h-5 w-[18px] h-[18px]" /> },
+    { name: "PokéData", path: "/pokedata", icon: <Database size={20} className="md:w-5 md:h-5 w-[18px] h-[18px]" /> },
+    { name: "Team Builder", path: "/team-builder", icon: <Swords size={20} className="md:w-5 md:h-5 w-[18px] h-[18px]" /> },
+    { name: "Organizer", path: "/home-organizer", icon: <Archive size={20} className="md:w-5 md:h-5 w-[18px] h-[18px]" /> }
+  ];
+
+  // Injeta o link de Admin se o usuário tiver a permissão
+  const navLinks = (profile as any)?.is_admin
+    ? [...baseNavLinks, { name: "Admin", path: "/admin", icon: <ShieldAlert size={20} className="md:w-5 md:h-5 w-[18px] h-[18px]" /> }] 
+    : baseNavLinks;
 
   useEffect(() => {
     if (isModalOpen && pokeList.length === 0) {
@@ -65,44 +78,73 @@ export default function Header() {
 
   return (
     <>
-      <header style={headerBackground} className="shadow-2xl transition-all duration-1000 relative overflow-hidden">
+      {/* --- HEADER SUPERIOR (Mais compacto e preenchido no mobile) --- */}
+      <header style={headerBackground} className="shadow-lg transition-all duration-1000 relative overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-white/10 via-transparent to-transparent pointer-events-none"></div>
-        <div className="max-w-7xl mx-auto px-6 py-6 flex flex-col gap-6 relative z-10">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between relative z-10">
           
-          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <button 
-                onClick={() => setIsModalOpen(true)}
-                className="w-16 h-16 bg-gray-950/40 backdrop-blur-md rounded-xl flex items-center justify-center border border-white/20 shadow-inner group hover:bg-gray-900/60 transition-colors"
-                title="Trocar Pokémon Favorito"
-              >
-                {spriteUrl ? (
-                  <img src={spriteUrl} alt={pokemon?.name} className={`w-14 h-14 object-contain rendering-pixelated group-hover:scale-110 duration-300 ${isShinyActive ? 'drop-shadow-[0_0_8px_rgba(234,179,8,0.6)]' : ''}`} />
-                ) : <Award className="w-8 h-8 text-white/50" />}
-              </button>
-              
-              <div>
-                <h1 className="text-xl font-extrabold tracking-tight capitalize text-white">
-                  {profile?.trainer_name || "Carregando..."}
-                </h1>
-              </div>
-            </div>
-
-            <button onClick={handleLogout} className="flex items-center gap-2 bg-black/20 hover:bg-black/40 border border-white/10 px-4 py-2 rounded-lg text-sm font-bold text-white transition-all active:scale-95">
-              <LogOut size={16} /> <span className="hidden sm:inline">Sair</span>
+          <div className="flex items-center gap-3 w-3/4 sm:w-auto">
+            <button 
+              onClick={() => setIsModalOpen(true)}
+              className="w-11 h-11 sm:w-12 sm:h-12 flex-shrink-0 bg-gray-950/40 backdrop-blur-md rounded-xl flex items-center justify-center border border-white/20 shadow-inner group hover:bg-gray-900/60 transition-colors"
+              title="Trocar Pokémon Favorito"
+            >
+              {spriteUrl ? (
+                <img src={spriteUrl} alt={pokemon?.name} className={`w-9 h-9 sm:w-10 sm:h-10 object-contain rendering-pixelated group-hover:scale-110 duration-300 ${isShinyActive ? 'drop-shadow-[0_0_8px_rgba(234,179,8,0.6)]' : ''}`} />
+              ) : <Award className="w-5 h-5 sm:w-6 sm:h-6 text-white/50" />}
             </button>
+            
+            {/* O nome agora aparece no celular, limitando o tamanho para não empurrar o botão de sair */}
+            <h1 className="text-base sm:text-lg font-extrabold tracking-tight capitalize text-white truncate max-w-[140px] sm:max-w-none">
+              {profile?.trainer_name || "Carregando..."}
+            </h1>
           </div>
 
-          <nav className="flex gap-2 overflow-x-auto custom-scrollbar pb-2 md:pb-0">
-            {[{ name: "Painel", path: "/dashboard", icon: <LayoutDashboard size={18} /> }, { name: "PokéData", path: "/pokedata", icon: <Database size={18} /> }, { name: "Team Builder", path: "/team-builder", icon: <Swords size={18} /> }, { name: "Home Organizer", path: "/home-organizer", icon: <Archive size={18} /> }].map((item) => (
-              <Link key={item.name} href={item.path} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${pathname === item.path ? "bg-white text-gray-900 shadow-md" : "text-white/90 hover:bg-black/20 border border-transparent hover:border-white/10"}`}>
+          <nav className="hidden md:flex items-center gap-1">
+            {navLinks.map((item) => (
+              <Link 
+                key={item.name} 
+                href={item.path} 
+                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-bold transition-all ${
+                  pathname === item.path 
+                    ? "bg-white text-gray-900 shadow-md" 
+                    : "text-white/90 hover:bg-black/20 border border-transparent"
+                }`}
+              >
                 {item.icon} {item.name}
               </Link>
             ))}
           </nav>
+
+          <button onClick={handleLogout} className="flex items-center gap-2 bg-black/20 hover:bg-black/40 border border-white/10 px-3 py-2 rounded-lg text-sm font-bold text-white transition-all active:scale-95 flex-shrink-0">
+            <LogOut size={16} /> <span className="hidden sm:inline">Sair</span>
+          </button>
         </div>
       </header>
 
+      {/* --- NAVEGAÇÃO INFERIOR MOBILE (Compacta, sem ser alta demais) --- */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-gray-900 border-t border-gray-800 z-40 flex justify-around items-center px-1 py-1.5 shadow-[0_-10px_20px_rgba(0,0,0,0.3)] backdrop-blur-lg bg-gray-900/95 pb-[env(safe-area-inset-bottom,0.375rem)]">
+        {navLinks.map(item => {
+          const isActive = pathname === item.path;
+          return (
+            <Link 
+              key={item.name} 
+              href={item.path} 
+              className={`flex flex-col items-center gap-0.5 p-1.5 rounded-xl transition-all flex-1 ${
+                isActive ? "scale-105" : "text-gray-500 hover:text-gray-300"
+              }`}
+              style={isActive ? { color: color1 !== "#4B5563" ? color1 : "#60A5FA" } : {}}
+            >
+              <div className={`p-1 rounded-full transition-colors ${isActive ? 'bg-white/10' : ''}`}>
+                {item.icon}
+              </div>
+              <span className="text-[9px] font-bold tracking-wide truncate w-full text-center">{item.name}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* MODAL DE TROCA DE POKÉMON */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
           <div className="bg-gray-900 rounded-3xl border border-gray-700 shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh]">
