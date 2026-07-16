@@ -36,7 +36,6 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   
-  // Estados de controle da requisição
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -56,17 +55,30 @@ export default function RegisterPage() {
       const { data: typesData } = await supabase.from("type").select("name, color, icon").order("name");
       if (typesData) setAvailableTypes(typesData);
 
-      const { data: pokeData } = await supabase
-        .from("pokemon")
-        .select(`
-          id, name, sprite_default, sprite_shiny,
-          pokemon_type ( type ( name ) )
-        `)
-        .order("id")
-        .limit(1500);
+      // BUSCA EM LOTES PARA BURLAR O LIMITE DO SUPABASE
+      let allPokes: any[] = [];
+      let from = 0;
+      let hasMore = true;
 
-      if (pokeData) {
-        const formattedPokemon = pokeData.map((p: any) => ({
+      while (hasMore) {
+        const { data: pokeData, error } = await supabase
+          .from("pokemon")
+          .select(`id, name, sprite_default, sprite_shiny, pokemon_type ( type ( name ) )`)
+          .order("id")
+          .range(from, from + 999);
+
+        if (error) break;
+        if (pokeData && pokeData.length > 0) {
+          allPokes = [...allPokes, ...pokeData];
+          from += 1000;
+          if (pokeData.length < 1000) hasMore = false;
+        } else {
+          hasMore = false;
+        }
+      }
+
+      if (allPokes.length > 0) {
+        const formattedPokemon = allPokes.map((p: any) => ({
           id: p.id,
           name: p.name,
           sprite_default: p.sprite_default,
@@ -110,7 +122,6 @@ export default function RegisterPage() {
 
   const buttonStyle = { background: `linear-gradient(135deg, ${color1}, ${color2})` };
 
-  // Função para lidar com o cadastro
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
@@ -123,12 +134,10 @@ export default function RegisterPage() {
       return;
     }
 
-    // Criar o usuário na autenticação do Supabase
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        // Passamos os dados extras nos metadados. O nosso trigger do Postgres vai ler daqui automaticamente.
         data: {
           trainer_name: trainerName,
           favorite_pokemon_id: selectedPokemonId,
@@ -142,11 +151,9 @@ export default function RegisterPage() {
     if (error) {
       setErrorMsg(error.message);
     } else if (data.user) {
-      // Sucesso! Informa o usuário sobre o e-mail de confirmação enviado.
       setSuccessMsg(
         "Conta criada com sucesso! Enviamos um e-mail de confirmação. Por favor, verifique sua caixa de entrada (e a pasta de spam) para validar sua conta."
       );
-      // Limpa os campos do formulário
       setTrainerName("");
       setEmail("");
       setPassword("");
@@ -164,7 +171,6 @@ export default function RegisterPage() {
           <p className="text-gray-400 text-sm">Escolha seu Pokémon favorito para personalizar seu perfil.</p>
         </div>
 
-        {/* FEEDBACK DE SUCESSO (Mensagem em tela) */}
         {successMsg && (
           <div className="mb-6 p-4 bg-green-500/15 border border-green-500/30 rounded-xl flex gap-3 text-green-400 text-sm animate-fade-in">
             <CheckCircle2 className="w-5 h-5 shrink-0" />
@@ -172,7 +178,6 @@ export default function RegisterPage() {
           </div>
         )}
 
-        {/* FEEDBACK DE ERRO (Mensagem em tela) */}
         {errorMsg && (
           <div className="mb-6 p-4 bg-red-500/15 border border-red-500/30 rounded-xl flex gap-3 text-red-400 text-sm animate-fade-in">
             <AlertCircle className="w-5 h-5 shrink-0" />
@@ -180,7 +185,6 @@ export default function RegisterPage() {
           </div>
         )}
 
-        {/* Barra de Filtros e Shiny Toggle */}
         <div className="flex flex-wrap items-center gap-4 mb-4">
           <select 
             className="flex-1 px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white text-sm focus:outline-none"
@@ -216,7 +220,6 @@ export default function RegisterPage() {
           </button>
         </div>
 
-        {/* Grade de Seleção de Pokémon */}
         <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2 max-h-60 overflow-y-auto p-2 bg-gray-900/50 rounded-xl mb-6 custom-scrollbar">
           {filteredPokemon.map((p) => {
             const isSelected = selectedPokemonId === p.id;
@@ -240,7 +243,6 @@ export default function RegisterPage() {
           )}
         </div>
 
-        {/* Formulário de Cadastro */}
         <form onSubmit={handleRegister} className="space-y-4 max-w-md mx-auto">
           {selectedPokemonId && selectedPokemonTypes.length > 0 && (
             <div className="flex justify-center gap-3 mb-2 animate-fade-in">
