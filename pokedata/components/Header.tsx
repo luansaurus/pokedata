@@ -12,17 +12,38 @@ export default function Header() {
   const pathname = usePathname();
   const { profile, pokemon, color1, color2, updateFavorite } = useUser();
   
-  // Estados do Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [isShiny, setIsShiny] = useState(false);
   const [pokeList, setPokeList] = useState<any[]>([]);
 
-  // Carrega a lista reduzida de Pokémon para o Modal pesquisar
   useEffect(() => {
     if (isModalOpen && pokeList.length === 0) {
-      supabase.from("pokemon").select("id, name, sprite_default, sprite_shiny").order("id")
-        .then(({ data }) => { if (data) setPokeList(data); });
+      const fetchAllPokes = async () => {
+        let all: any[] = [];
+        let from = 0;
+        let hasMore = true;
+
+        while (hasMore) {
+          const { data, error } = await supabase
+            .from("pokemon")
+            .select("id, name, sprite_default, sprite_shiny")
+            .order("id")
+            .range(from, from + 999);
+            
+          if (error) break;
+          if (data && data.length > 0) {
+            all = [...all, ...data];
+            from += 1000;
+            if (data.length < 1000) hasMore = false;
+          } else {
+            hasMore = false;
+          }
+        }
+        setPokeList(all);
+      };
+      
+      fetchAllPokes();
     }
   }, [isModalOpen]);
 
@@ -50,7 +71,6 @@ export default function Header() {
           
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              {/* Clicar na imagem abre o Modal */}
               <button 
                 onClick={() => setIsModalOpen(true)}
                 className="w-16 h-16 bg-gray-950/40 backdrop-blur-md rounded-xl flex items-center justify-center border border-white/20 shadow-inner group hover:bg-gray-900/60 transition-colors"
@@ -83,7 +103,6 @@ export default function Header() {
         </div>
       </header>
 
-      {/* MODAL DE TROCA DE POKÉMON */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
           <div className="bg-gray-900 rounded-3xl border border-gray-700 shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh]">
