@@ -16,7 +16,7 @@ interface Pokemon {
   types: string[]; 
   is_default: boolean; 
   form_name: string; 
-  games: string[]; // Recebendo o array de jogos
+  games: string[]; 
 }
 
 const GENERATIONS = [
@@ -46,9 +46,8 @@ export default function PokeDataPage() {
 
   // Filtro Persistente de Jogo
   const [gameFilter, setGameFilter] = useState<string>("all");
-  const [isGameFilterLoaded, setIsGameFilterLoaded] = useState(false); // Evita Hydration Mismatch
+  const [isGameFilterLoaded, setIsGameFilterLoaded] = useState(false);
 
-  // EFEITO 1: Carrega a preferência de jogo do navegador ao entrar
   useEffect(() => {
     const savedGame = localStorage.getItem("pokedex_preferred_game");
     if (savedGame) {
@@ -57,7 +56,6 @@ export default function PokeDataPage() {
     setIsGameFilterLoaded(true);
   }, []);
 
-  // EFEITO 2: Função que salva o jogo no navegador quando o usuário muda
   const handleGameFilterChange = (val: string) => {
     setGameFilter(val);
     if (val === "all") {
@@ -67,13 +65,11 @@ export default function PokeDataPage() {
     }
   };
 
-  // EFEITO 3: Busca de dados em Massa (Batch Fetching)
   useEffect(() => {
     const fetchAllData = async () => {
       const { data: types } = await supabase.from("type").select("*").order("name");
       if (types) setAvailableTypes(types);
 
-      // Busca os jogos do banco para popular o filtro e ordena pelo ID (mais novos primeiro)
       const { data: games } = await supabase.from("games").select("*").order("id", { ascending: false });
       if (games) setAvailableGames(games);
 
@@ -108,7 +104,7 @@ export default function PokeDataPage() {
           sprite_shiny: p.sprite_shiny,
           is_default: p.is_default,
           form_name: p.form_name || "",
-          games: p.games || [], // Array extraído da nova coluna
+          games: p.games || [],
           types: p.pokemon_type.map((pt: any) => pt.type.name),
         }));
         setPokemonList(formatted);
@@ -120,7 +116,6 @@ export default function PokeDataPage() {
     fetchAllData();
   }, []);
 
-  // Motor Lógico de Filtragem
   const filteredPokemon = pokemonList.filter((p) => {
     if (search.length >= 3 && !p.name.includes(search.toLowerCase())) return false;
     
@@ -136,7 +131,6 @@ export default function PokeDataPage() {
     
     if (typeFilter !== "all" && !p.types.includes(typeFilter)) return false;
     
-    // Filtro Persistente de Jogo (Verifica pela API Name ou pela Version Group)
     if (gameFilter !== "all" && isGameFilterLoaded) {
       const selectedGameObj = availableGames.find(g => g.api_name === gameFilter);
       if (selectedGameObj) {
@@ -159,7 +153,6 @@ export default function PokeDataPage() {
             <p className="text-gray-400">Filtre, pesquise e encontre tudo sobre qualquer Pokémon.</p>
           </div>
           
-          {/* O FILTRO DE JOGO PERSISTENTE */}
           <div className="bg-purple-900/20 border border-purple-500/30 p-1.5 rounded-xl shadow-lg flex items-center gap-2">
             <div className="bg-purple-500/20 p-2 rounded-lg text-purple-400">
               <Gamepad2 size={20} />
@@ -179,9 +172,7 @@ export default function PokeDataPage() {
           </div>
         </div>
 
-        {/* BARRA DE FILTROS APRIMORADA */}
         <div className="flex flex-col flex-wrap lg:flex-row gap-4 mb-8 bg-gray-800 p-4 rounded-xl border border-gray-700 shadow-lg">
-          
           <div className="flex flex-1 min-w-[250px] gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-3 text-gray-400" size={20} />
@@ -237,26 +228,21 @@ export default function PokeDataPage() {
             <option value="all">Todos os Tipos</option>
             {availableTypes.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}
           </select>
-          
         </div>
 
-        {/* GRADE DE RESULTADOS */}
         {loading ? (
           <div className="flex justify-center py-20"><Loader2 className="w-10 h-10 text-blue-500 animate-spin" /></div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-4">
             {filteredPokemon.map((p) => {
               const spriteUrl = isShiny ? (p.sprite_shiny || p.sprite_default) : p.sprite_default;
-              
               return (
                 <Link 
                   key={p.id} 
                   href={`/pokedata/${p.name}`}
                   className="bg-gray-800 border border-gray-700 hover:border-blue-500 hover:bg-gray-700 rounded-xl p-4 flex flex-col items-center transition-all hover:scale-105 relative group"
                 >
-                  {isShiny && (
-                    <Sparkles size={12} className="text-yellow-400/50 absolute top-2 right-2 group-hover:animate-pulse" />
-                  )}
+                  {isShiny && <Sparkles size={12} className="text-yellow-400/50 absolute top-2 right-2 group-hover:animate-pulse" />}
                   <img src={spriteUrl} alt={p.name} className="w-20 h-20 rendering-pixelated" loading="lazy" />
                   <span className="text-xs text-gray-400 font-mono mt-2">#{String(p.id).padStart(4, '0')}</span>
                   <span className="font-bold capitalize text-sm text-center truncate w-full">{p.name.replace("-", " ")}</span>

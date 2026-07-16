@@ -14,9 +14,17 @@ export default function PokemonMoves({ movesData, dbGames, accentColor }: Pokemo
 
   const availableVersions = useMemo(() => {
     const versionMap = new Map<string, { name: string }>();
-    movesData.forEach(m => m.version_group_details.forEach((v: any) => {
-      if (!versionMap.has(v.version_group.name)) versionMap.set(v.version_group.name, { name: v.version_group.name });
-    }));
+    
+    movesData.forEach(m => {
+      m.version_group_details.forEach((v: any) => {
+        const gameExistsInDB = dbGames.find(g => g.version_group === v.version_group.name);
+        if (gameExistsInDB) {
+          if (!versionMap.has(v.version_group.name)) {
+            versionMap.set(v.version_group.name, { name: v.version_group.name });
+          }
+        }
+      });
+    });
 
     return Array.from(versionMap.values()).sort((a, b) => {
       const gameA = dbGames.find(g => g.version_group === a.name);
@@ -32,7 +40,26 @@ export default function PokemonMoves({ movesData, dbGames, accentColor }: Pokemo
 
   const [selectedVersion, setSelectedVersion] = useState("");
 
-  useEffect(() => { if (availableVersions.length > 0) setSelectedVersion(availableVersions[0].name); }, [availableVersions]);
+  // NOVO: Lê do LocalStorage para manter o filtro ativo
+  useEffect(() => { 
+    if (availableVersions.length > 0) {
+      const savedVersion = localStorage.getItem("pokedex_move_version");
+      
+      // Se tiver uma versão salva e ela ainda for válida para a nova forma, a mantém.
+      if (savedVersion && availableVersions.some(v => v.name === savedVersion)) {
+        setSelectedVersion(savedVersion);
+      } else {
+        // Fallback: Pega a mais recente se não tiver salvo ou se o jogo não servir pra essa forma
+        setSelectedVersion(availableVersions[0].name); 
+      }
+    }
+  }, [availableVersions]);
+
+  // NOVO: Salva a preferência no LocalStorage ao trocar no dropdown
+  const handleVersionChange = (val: string) => {
+    setSelectedVersion(val);
+    localStorage.setItem("pokedex_move_version", val);
+  };
 
   useEffect(() => {
     const fetchMoveDetails = async () => {
@@ -101,12 +128,23 @@ export default function PokemonMoves({ movesData, dbGames, accentColor }: Pokemo
     <div className="animate-fade-in space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-900/50 p-4 rounded-xl border border-gray-700 shadow-md">
         <div><h3 className="text-lg font-bold">Histórico de Aprendizado</h3><p className="text-xs text-gray-400">Filtrando a biblioteca de golpes.</p></div>
-        <select className="px-4 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white font-bold text-sm" style={{ borderBottomColor: accentColor, borderBottomWidth: '3px' }} value={selectedVersion} onChange={(e) => setSelectedVersion(e.target.value)}>
-          {availableVersions.map(v => {
-            const dbGame = dbGames.find(g => g.version_group === v.name);
-            return <option key={v.name} value={v.name}>{dbGame ? dbGame.title : v.name.replace(/-/g, " ")}</option>;
-          })}
-        </select>
+        
+        {availableVersions.length > 0 ? (
+          <select 
+            className="px-4 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white font-bold text-sm" 
+            style={{ borderBottomColor: accentColor, borderBottomWidth: '3px' }} 
+            value={selectedVersion} 
+            onChange={(e) => handleVersionChange(e.target.value)}
+          >
+            {availableVersions.map(v => {
+              const dbGame = dbGames.find(g => g.version_group === v.name);
+              return <option key={v.name} value={v.name}>{dbGame!.title}</option>;
+            })}
+          </select>
+        ) : (
+          <span className="px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-500 font-bold text-sm">Sem dados de golpes mapeados</span>
+        )}
+
       </div>
       <div className="space-y-8">
         <div><h4 className="text-lg font-black mb-4 flex items-center gap-2 border-b border-gray-700 pb-2 text-gray-100"><Activity size={18} className="text-green-500" /> Level Up</h4>{renderMoveGrid(groupedMoves["level-up"], true)}</div>

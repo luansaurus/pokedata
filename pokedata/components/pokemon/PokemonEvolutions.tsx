@@ -228,8 +228,10 @@ export default function PokemonEvolutions({ speciesUrl, activePokemon, accentCol
                       )}
                     </div>
                   )}
-
-                  <Link href={`/pokedata/${poke.name}?tab=evolutions`} className="flex flex-col items-center bg-gray-800 border border-gray-700 hover:border-gray-500 rounded-xl p-3 transition-transform hover:scale-105 shadow-inner w-32">
+                  <Link 
+                    href={`/pokedata/${poke.name}?tab=evolutions`} 
+                    scroll={false} 
+                    className="flex flex-col items-center bg-gray-800  border border-gray-700 hover:border-gray-500 rounded-xl p-3 transition-transform hover:scale-105 shadow-inner w-32">
                     <img src={poke.sprite} alt={poke.name} className="w-20 h-20 rendering-pixelated drop-shadow-md" />
                     <span className="font-bold capitalize mt-1.5 text-xs text-center truncate w-full">{poke.name.replace("-", " ")}</span>
                   </Link>
@@ -258,7 +260,8 @@ export default function PokemonEvolutions({ speciesUrl, activePokemon, accentCol
                         {poke.gmax.map(gmax => (
                           <Link key={gmax.name} href={`/pokedata/${gmax.name}?tab=evolutions`} className="bg-gray-950/60 border border-rose-500/40 hover:border-rose-400 p-2 rounded-xl w-24 flex flex-col items-center group relative transition-transform hover:scale-105 shadow">
                             <div className="absolute -top-2.5 bg-gray-900 rounded-full p-0.5 border border-rose-500/30 shadow flex items-center justify-center">
-                              <span className="text-[8px] font-black text-rose-500 px-0.5">G</span>
+                              <img src="https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/f/e8ddc4da-23dd-4502-b65b-378c9cfe5efa/dffv4gc-26ecc0c6-34dd-49ec-a93a-7360dd5a95fc.png/v1/fill/w_894,h_894/gigantamax_icon_by_jormxdos_dffv4gc-pre.png?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1cm46YXBwOjdlMGQxODg5ODIyNjQzNzNhNWYwZDQxNWVhMGQyNmUwIiwiaXNzIjoidXJuOmFwcDo3ZTBkMTg4OTgyMjY0MzczYTVmMGQ0MTVlYTBkMjZlMCIsIm9iaiI6W1t7ImhlaWdodCI6Ijw9MTI4MCIsInBhdGgiOiIvZi9lOGRkYzRkYS0yM2RkLTQ1MDItYjY1Yi0zNzhjOWNmZTVlZmEvZGZmdjRnYy0yNmVjYzBjNi0zNGRkLTQ5ZWMtYTkzYS03MzYwZGQ1YTk1ZmMucG5nIiwid2lkdGgiOiI8PTEyODAifV1dLCJhdWQiOlsidXJuOnNlcnZpY2U6aW1hZ2Uub3BlcmF0aW9ucyJdfQ.upz_uLqCRF7S-DJzDuL5PH6jled4GkiHebFWE0-fMSM" alt="Gigantamax" className="w-3.5 h-3.5" />
+        
                             </div>
                             <img src={gmax.sprite_default} alt={gmax.name} className="w-14 h-14 rendering-pixelated drop-shadow" />
                             <span className="text-[9px] font-black uppercase text-rose-400 text-center leading-tight truncate w-full mt-1">G-Max</span>
