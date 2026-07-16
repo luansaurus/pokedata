@@ -3,25 +3,30 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
-import { Loader2, ShieldAlert, Database, Swords, CheckCircle2, ChevronRight } from "lucide-react";
+import { Loader2, ShieldAlert, Database, Swords, Package } from "lucide-react";
 import Header from "../../components/Header";
 
 export default function AdminPanelPage() {
   const router = useRouter();
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   
-  // Estados da Carga de Pokémon
+  // Estados de progresso e logs
   const [pokeProgress, setPokeProgress] = useState(0);
   const [isPokeRunning, setIsPokeRunning] = useState(false);
   const [pokeLog, setPokeLog] = useState<string[]>([]);
-  
+
+  const [moveProgress, setMoveProgress] = useState(0);
+  const [isMoveRunning, setIsMoveRunning] = useState(false);
+  const [moveLog, setMoveLog] = useState<string[]>([]);
+  const [totalMovesCount, setTotalMovesCount] = useState(918);
+
+  const [itemProgress, setItemProgress] = useState(0);
+  const [isItemRunning, setIsItemRunning] = useState(false);
+
   useEffect(() => {
     const checkAdmin = async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        router.push("/login");
-        return;
-      }
+      if (!user) return router.push("/login");
       const { data } = await supabase.from("profiles").select("is_admin").eq("id", user.id).single();
       setIsAdmin(data?.is_admin === true);
     };
@@ -29,12 +34,14 @@ export default function AdminPanelPage() {
   }, [router]);
 
   const addPokeLog = (msg: string) => setPokeLog(prev => [msg, ...prev]);
+  const addMoveLog = (msg: string) => setMoveLog(prev => [msg, ...prev]);
 
+  // CARGA 1: POKÉMON (INCLUINDO GENUS E ARRAY DE JOGOS)
   const runPokemonSync = async () => {
     setIsPokeRunning(true);
     setPokeProgress(0);
-    setPokeLog([]); // Limpa o log antes de começar
-    addPokeLog("Iniciando a Grande Carga da Pokédex (Espécies e Formas)...");
+    setPokeLog([]);
+    addPokeLog("Iniciando a Grande Carga da Pokédex...");
     
     const TOTAL_SPECIES = 1025;
     const BATCH_SIZE = 20;
@@ -45,9 +52,7 @@ export default function AdminPanelPage() {
 
       for (let offset = 0; offset < TOTAL_SPECIES; offset += BATCH_SIZE) {
         addPokeLog(`Buscando Espécies ${offset + 1} a ${Math.min(offset + BATCH_SIZE, TOTAL_SPECIES)}...`);
-        
         const resSpeciesList = await fetch(`https://pokeapi.co/api/v2/pokemon-species?limit=${BATCH_SIZE}&offset=${offset}`);
-        if (!resSpeciesList.ok) throw new Error(`Falha ao buscar lote ${offset}`);
         const speciesListData = await resSpeciesList.json();
 
         const pokemonBatch: any[] = [];
@@ -56,21 +61,24 @@ export default function AdminPanelPage() {
         await Promise.all(speciesListData.results.map(async (speciesRef: any) => {
           const resSpecDetail = await fetch(speciesRef.url);
           const specDetail = await resSpecDetail.json();
-
           const flavorEntry = specDetail.flavor_text_entries.find((f: any) => f.language.name === "en");
           const pokedexText = flavorEntry ? flavorEntry.flavor_text.replace(/[\n\f\r]/g, " ") : "Sem descrição na Pokédex.";
+
+          // Captura a Categoria (Genus) em Inglês
+          const genusEntry = specDetail.genera.find((g: any) => g.language.name === "en");
+          const genusText = genusEntry ? genusEntry.genus : null;
 
           await Promise.all(specDetail.varieties.map(async (variety: any) => {
             const resPoke = await fetch(variety.pokemon.url);
             const pokeDetail = await resPoke.json();
 
             let formName = "default";
-            if (!variety.is_default) {
-              formName = pokeDetail.name.replace(`${specDetail.name}-`, "");
-            }
+            if (!variety.is_default) formName = pokeDetail.name.replace(`${specDetail.name}-`, "");
 
-            const spriteDefault = pokeDetail.sprites.other["official-artwork"].front_default || pokeDetail.sprites.front_default;
-            const spriteShiny = pokeDetail.sprites.other["official-artwork"].front_shiny || pokeDetail.sprites.front_shiny;
+            // MAPEAMENTO DE HISTÓRICO DE JOGOS DISPONÍVEIS
+            const presentInGames = new Set<string>();
+            pokeDetail.game_indices.forEach((g: any) => presentInGames.add(g.version.name));
+            pokeDetail.moves.forEach((m: any) => m.version_group_details.forEach((vgd: any) => presentInGames.add(vgd.version_group.name)));
 
             pokemonBatch.push({
               id: pokeDetail.id,
@@ -79,118 +87,176 @@ export default function AdminPanelPage() {
               height: pokeDetail.height,
               weight: pokeDetail.weight,
               species_url: speciesRef.url,
-              sprite_default: spriteDefault,
-              sprite_shiny: spriteShiny,
+              sprite_default: pokeDetail.sprites.other["official-artwork"].front_default || pokeDetail.sprites.front_default,
+              sprite_shiny: pokeDetail.sprites.other["official-artwork"].front_shiny || pokeDetail.sprites.front_shiny,
               is_default: variety.is_default,
               base_species_id: variety.is_default ? null : specDetail.id,
               form_name: formName,
               pokedex_text: pokedexText,
               capture_rate: specDetail.capture_rate,
               is_legendary: specDetail.is_legendary,
-              is_mythical: specDetail.is_mythical
+              is_mythical: specDetail.is_mythical,
+              genus: genusText,
+              games: Array.from(presentInGames) // Salva o array de strings com as versões
             });
 
             for (const t of pokeDetail.types) {
               const typeObj = dbTypes.find(type => type.name === t.type.name);
-              if (typeObj) {
-                relationsBatch.push({ pokemon_id: pokeDetail.id, type_id: typeObj.id, slot: t.slot });
-              }
+              if (typeObj) relationsBatch.push({ pokemon_id: pokeDetail.id, type_id: typeObj.id, slot: t.slot });
             }
           }));
         }));
 
         const { error: pokeError } = await supabase.from("pokemon").upsert(pokemonBatch, { onConflict: "id" });
         if (pokeError) throw pokeError;
-
         const { error: relError } = await supabase.from("pokemon_type").upsert(relationsBatch, { onConflict: "pokemon_id,type_id" });
         if (relError) throw relError;
 
         setPokeProgress(Math.min(offset + BATCH_SIZE, TOTAL_SPECIES));
-        addPokeLog(`Lote processado com sucesso.`);
       }
-      addPokeLog("✅ Sincronização de Pokémon concluída!");
-    } catch (err: any) {
-      addPokeLog(`❌ Erro: ${err.message}`);
-    } finally {
-      setIsPokeRunning(false);
-    }
+      addPokeLog("✅ Sincronização de Pokémon, Genus e Mapeamento de Jogos concluída!");
+    } catch (err: any) { addPokeLog(`❌ Erro: ${err.message}`); } finally { setIsPokeRunning(false); }
   };
 
-  if (isAdmin === null) {
-    return <div className="min-h-screen bg-gray-900 flex justify-center py-20"><Loader2 className="animate-spin text-blue-500 w-12 h-12" /></div>;
-  }
+  // CARGA 2: MOVES (GOLPES)
+  const runMovesSync = async () => {
+    setIsMoveRunning(true);
+    setMoveProgress(0);
+    setMoveLog([]);
+    addMoveLog("Iniciando Sincronização de Moves...");
 
-  if (!isAdmin) {
-    return (
-      <div className="min-h-screen bg-gray-900 flex flex-col items-center justify-center p-6 text-center">
-        <ShieldAlert size={64} className="text-red-500 mb-4" />
-        <h1 className="text-3xl font-bold text-white mb-2">Acesso Restrito</h1>
-        <p className="text-gray-400 mb-6">Apenas administradores da Liga Pokémon podem acessar esta área.</p>
-        <button onClick={() => router.push("/dashboard")} className="bg-blue-600 px-6 py-2 rounded-lg text-white font-bold">Voltar ao Painel</button>
-      </div>
-    );
-  }
+    const BATCH_SIZE = 50;
+
+    try {
+      const { data: dbTypes } = await supabase.from("type").select("id, name");
+      const initialRes = await fetch("https://pokeapi.co/api/v2/move?limit=1");
+      const initialData = await initialRes.json();
+      const totalMoves = initialData.count;
+      setTotalMovesCount(totalMoves);
+
+      for (let offset = 0; offset < totalMoves; offset += BATCH_SIZE) {
+        addMoveLog(`Buscando Golpes do ID ${offset + 1} ao ${Math.min(offset + BATCH_SIZE, totalMoves)}...`);
+        const resList = await fetch(`https://pokeapi.co/api/v2/move?limit=${BATCH_SIZE}&offset=${offset}`);
+        const listData = await resList.json();
+
+        const movesBatch: any[] = [];
+        await Promise.all(listData.results.map(async (item: any) => {
+          const resDetail = await fetch(item.url);
+          const detail = await resDetail.json();
+          const englishEffect = detail.effect_entries?.find((e: any) => e.language.name === "en");
+          const matchedType = dbTypes?.find(t => t.name === detail.type.name);
+
+          movesBatch.push({
+            id: detail.id,
+            name: detail.name,
+            accuracy: detail.accuracy,
+            power: detail.power,
+            pp: detail.pp,
+            priority: detail.priority,
+            damage_class: detail.damage_class?.name || "status",
+            type_id: matchedType ? matchedType.id : null,
+            effect_short: englishEffect ? englishEffect.short_effect : null,
+            effect: englishEffect ? englishEffect.effect : null
+          });
+        }));
+
+        const { error } = await supabase.from("move").upsert(movesBatch, { onConflict: "id" });
+        if (error) throw error;
+        setMoveProgress(Math.min(offset + BATCH_SIZE, totalMoves));
+      }
+      addMoveLog("✅ Sincronização de Moves concluída!");
+    } catch (error: any) { addMoveLog(`❌ Erro: ${error.message}`); } finally { setIsMoveRunning(false); }
+  };
+
+  // CARGA 3: ITENS DE EVOLUÇÃO E TRATAMENTO DE IMAGENS
+  const runItemsSync = async () => {
+    setIsItemRunning(true);
+    setItemProgress(0);
+    addMoveLog("Iniciando Sincronização de Itens...");
+
+    const BATCH_SIZE = 50;
+
+    try {
+      const initialRes = await fetch("https://pokeapi.co/api/v2/item?limit=1");
+      const initialData = await initialRes.json();
+      const totalItems = initialData.count;
+
+      for (let offset = 0; offset < totalItems; offset += BATCH_SIZE) {
+        addMoveLog(`Buscando Itens ${offset + 1} a ${Math.min(offset + BATCH_SIZE, totalItems)}...`);
+        const resList = await fetch(`https://pokeapi.co/api/v2/item?limit=${BATCH_SIZE}&offset=${offset}`);
+        const listData = await resList.json();
+
+        const itemsBatch: any[] = [];
+        await Promise.all(listData.results.map(async (item: any) => {
+          const resDetail = await fetch(item.url);
+          const detail = await resDetail.json();
+          const englishEffect = detail.effect_entries?.find((e: any) => e.language.name === "en");
+
+          itemsBatch.push({
+            id: detail.id,
+            name: detail.name,
+            sprite: detail.sprites.default,
+            effect: englishEffect ? englishEffect.short_effect : null
+          });
+        }));
+
+        const { error } = await supabase.from("item").upsert(itemsBatch, { onConflict: "id" });
+        if (error) throw error;
+        setItemProgress(Math.min(offset + BATCH_SIZE, totalItems));
+      }
+      addMoveLog("✅ Sincronização de Itens concluída!");
+    } catch (error: any) { addMoveLog(`❌ Erro nos Itens: ${error.message}`); } finally { setIsItemRunning(false); }
+  };
+
+  if (isAdmin === null) return <div className="min-h-screen bg-gray-900 flex justify-center py-20"><Loader2 className="animate-spin text-blue-500 w-12 h-12" /></div>;
+  if (!isAdmin) return <div className="min-h-screen bg-gray-900 flex flex-col items-center justify-center p-6 text-center"><ShieldAlert size={64} className="text-red-500 mb-4" /><h1 className="text-3xl font-bold text-white mb-2">Acesso Restrito</h1><button onClick={() => router.push("/dashboard")} className="bg-blue-600 px-6 py-2 rounded-lg text-white font-bold mt-4">Voltar</button></div>;
+
+  const isAnyRunning = isPokeRunning || isMoveRunning || isItemRunning;
 
   return (
     <div className="min-h-screen bg-gray-900 text-white pb-10">
       <Header />
       <main className="max-w-6xl mx-auto px-6 py-8">
         <div className="mb-8 border-b border-gray-700 pb-6">
-          <h1 className="text-3xl font-black flex items-center gap-3">
-            <ShieldAlert className="text-red-500" /> Centro de Comando Pokedata
-          </h1>
+          <h1 className="text-3xl font-black flex items-center gap-3"><ShieldAlert className="text-red-500" /> Centro de Comando</h1>
           <p className="text-gray-400 mt-2">Área de sincronização de dados mestre da PokéAPI.</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          
-          {/* CARD 1: SYNC POKÉMON */}
-          <div className="bg-gray-800 border border-gray-700 p-6 rounded-2xl shadow-lg flex flex-col">
-            <div className="flex items-center gap-3 mb-4">
-              <Database className="text-blue-500" size={28} />
-              <h2 className="text-xl font-bold">Sincronizar Espécies</h2>
-            </div>
-            <p className="text-sm text-gray-400 mb-6 flex-1">
-              Baixa todos os 1025 Pokémon, Mega Evoluções, Status, Tipagens e descrições do Pokedex.
-            </p>
-            
-            <div className="w-full h-2 bg-gray-900 rounded-full mb-4 overflow-hidden">
-              <div className="h-full bg-blue-500 transition-all duration-300" style={{ width: `${(pokeProgress / 1025) * 100}%` }} />
-            </div>
-
-            <button 
-              onClick={runPokemonSync}
-              disabled={isPokeRunning}
-              className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-700 rounded-xl font-bold flex items-center justify-center gap-2 transition-colors"
-            >
-              {isPokeRunning ? <><Loader2 className="animate-spin" size={18} /> Processando...</> : "Iniciar Sincronização"}
-            </button>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* CARD: ESPÉCIES */}
+          <div className="bg-gray-800 border border-gray-700 p-6 rounded-2xl flex flex-col">
+            <div className="flex items-center gap-3 mb-4"><Database className="text-blue-500" size={28} /><h2 className="text-xl font-bold">Espécies</h2></div>
+            <p className="text-sm text-gray-400 mb-6 flex-1">Baixa todos os Pokémon, Status, Genus e Mapeamento de Versões.</p>
+            <div className="w-full h-2 bg-gray-900 rounded-full mb-4"><div className="h-full bg-blue-500" style={{ width: `${(pokeProgress / 1025) * 100}%` }} /></div>
+            <button onClick={runPokemonSync} disabled={isAnyRunning} className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-700 rounded-xl font-bold">{isPokeRunning ? "Processando..." : "Sincronizar"}</button>
           </div>
 
-          {/* CARD 2: SYNC MOVES */}
-          <div className="bg-gray-800 border border-gray-700 p-6 rounded-2xl shadow-lg flex flex-col relative overflow-hidden">
-            <div className="absolute top-0 right-0 bg-purple-600 text-[10px] font-black uppercase px-3 py-1 rounded-bl-lg">Próximo Passo</div>
-            <div className="flex items-center gap-3 mb-4 opacity-70">
-              <Swords className="text-purple-500" size={28} />
-              <h2 className="text-xl font-bold">Sincronizar Moves (Golpes)</h2>
-            </div>
-            <p className="text-sm text-gray-500 mb-6 flex-1">
-              Mapeia os mais de 900 golpes, poder (BP), precisão, categorias (Physical/Special) e descrições técnicas.
-            </p>
-            
-            <button disabled className="w-full py-3 bg-gray-700 text-gray-500 rounded-xl font-bold flex items-center justify-center gap-2 cursor-not-allowed">
-              Aguardando Módulo
-            </button>
+          {/* CARD: MOVES */}
+          <div className="bg-gray-800 border border-gray-700 p-6 rounded-2xl flex flex-col">
+            <div className="flex items-center gap-3 mb-4"><Swords className="text-purple-500" size={28} /><h2 className="text-xl font-bold">Moves</h2></div>
+            <p className="text-sm text-gray-400 mb-6 flex-1">Mapeia golpes, poder, precisão e classes de dano.</p>
+            <div className="w-full h-2 bg-gray-900 rounded-full mb-4"><div className="h-full bg-purple-500" style={{ width: `${(moveProgress / totalMovesCount) * 100}%` }} /></div>
+            <button onClick={runMovesSync} disabled={isAnyRunning} className="w-full py-3 bg-purple-600 hover:bg-purple-700 disabled:bg-gray-700 rounded-xl font-bold">{isMoveRunning ? "Mapeando..." : "Sincronizar"}</button>
           </div>
 
+          {/* CARD: ITENS */}
+          <div className="bg-gray-800 border border-gray-700 p-6 rounded-2xl flex flex-col">
+            <div className="flex items-center gap-3 mb-4"><Package className="text-yellow-500" size={28} /><h2 className="text-xl font-bold">Itens</h2></div>
+            <p className="text-sm text-gray-400 mb-6 flex-1">Carrega Pedras de Evolução, efeitos e sprites de inventário.</p>
+            <div className="w-full h-2 bg-gray-900 rounded-full mb-4"><div className="h-full bg-yellow-500" style={{ width: `${(itemProgress / 2100) * 100}%` }} /></div>
+            <button onClick={runItemsSync} disabled={isAnyRunning} className="w-full py-3 bg-yellow-600 hover:bg-yellow-700 disabled:bg-gray-700 rounded-xl font-bold">{isItemRunning ? "Carregando..." : "Sincronizar"}</button>
+          </div>
         </div>
 
-        {/* LOG CONSOLE */}
-        <div className="mt-8 bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto custom-scrollbar font-mono text-xs text-gray-400 flex flex-col gap-1">
-          <span className="text-gray-500 mb-2">--- Terminal do Servidor ---</span>
-          {pokeLog.map((msg, i) => (
-            <span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-green-400" : ""}>{msg}</span>
-          ))}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8">
+          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-xs text-gray-400 flex flex-col gap-1">
+            <span className="text-gray-500 mb-2">--- Logs de Espécies ---</span>
+            {pokeLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-green-400" : ""}>{msg}</span>))}
+          </div>
+          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-xs text-gray-400 flex flex-col gap-1">
+            <span className="text-gray-500 mb-2">--- Logs de Sistema (Moves/Itens) ---</span>
+            {moveLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-green-400" : ""}>{msg}</span>))}
+          </div>
         </div>
       </main>
     </div>
