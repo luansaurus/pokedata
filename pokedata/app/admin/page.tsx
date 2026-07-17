@@ -22,6 +22,10 @@ export default function AdminPanelPage() {
 
   const [itemProgress, setItemProgress] = useState(0);
   const [isItemRunning, setIsItemRunning] = useState(false);
+  const [itemLog, setItemLog] = useState<string[]>([]);
+const [isDexRunning, setIsDexRunning] = useState(false);
+const [dexProgress, setDexProgress] = useState(0);
+const [dexLog, setDexLog] = useState<string[]>([]);
 
   useEffect(() => {
     const checkAdmin = async () => {
@@ -35,7 +39,65 @@ export default function AdminPanelPage() {
 
   const addPokeLog = (msg: string) => setPokeLog(prev => [msg, ...prev]);
   const addMoveLog = (msg: string) => setMoveLog(prev => [msg, ...prev]);
+  const addItemLog = (msg: string) => setItemLog(prev => [msg, ...prev]);
 
+const runPokedexSync = async () => {
+  setIsDexRunning(true);
+  setDexLog(["Iniciando a carga global de Pokédexes..."]);
+  setDexProgress(0);
+  
+  try {
+    // 1. Busca todas as Pokédexes cadastradas na tabela de referência
+    const { data: dexes, error } = await supabase.from("game_pokedexes").select("id, pokedex_api_id, name");
+    if (error) throw error;
+    
+    if (!dexes || dexes.length === 0) {
+      setDexLog(["⚠️ Nenhuma Pokédex cadastrada no banco. Popule a tabela game_pokedexes primeiro."]);
+      return;
+    }
+    
+    setDexLog(prev => [`Encontradas ${dexes.length} Pokédexes. Iniciando sincronização...`, ...prev]);
+
+    for (let i = 0; i < dexes.length; i++) {
+      const dex = dexes[i];
+      setDexLog(prev => [`Sincronizando: ${dex.name} (ID: ${dex.pokedex_api_id})...`, ...prev]);
+
+      // 2. Busca na PokéAPI
+      const res = await fetch(`https://pokeapi.co/api/v2/pokedex/${dex.pokedex_api_id}/`);
+      if (!res.ok) throw new Error(`Falha ao buscar Pokédex ${dex.pokedex_api_id}`);
+      
+      const data = await res.json();
+
+      // 3. Extrai e formata as relações (PokedexID -> PokemonID)
+      const relations = data.pokemon_entries.map((entry: any) => {
+        const urlParts = entry.pokemon_species.url.split("/");
+        const pokeId = parseInt(urlParts[urlParts.length - 2]);
+        return { 
+          pokedex_id: dex.id, 
+          pokemon_id: pokeId 
+        };
+      });
+
+      // 4. Insere em massa
+      const { error: insertError } = await supabase
+        .from("game_pokedex_pokemon")
+        .upsert(relations, { onConflict: 'pokedex_id,pokemon_id' }); // IMPORTANTE: Define o conflito para não duplicar
+
+      if (insertError) throw insertError;
+
+      setDexProgress(((i + 1) / dexes.length) * 100);
+
+      // Delay de segurança de 500ms para evitar bloqueio da API
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    
+    setDexLog(prev => ["✅ Sincronização completa de todas as Pokédexes!", ...prev]);
+  } catch (err: any) {
+    setDexLog(prev => [`❌ Erro crítico: ${err.message}`, ...prev]);
+  } finally {
+    setIsDexRunning(false);
+  }
+};
   // CARGA 1: POKÉMON (INCLUINDO GENUS E ARRAY DE JOGOS)
   const runPokemonSync = async () => {
     setIsPokeRunning(true);
@@ -172,7 +234,7 @@ export default function AdminPanelPage() {
   const runItemsSync = async () => {
     setIsItemRunning(true);
     setItemProgress(0);
-    addMoveLog("Iniciando Sincronização de Itens...");
+    addItemLog("Iniciando Sincronização de Itens...");
 
     const BATCH_SIZE = 50;
 
@@ -182,7 +244,7 @@ export default function AdminPanelPage() {
       const totalItems = initialData.count;
 
       for (let offset = 0; offset < totalItems; offset += BATCH_SIZE) {
-        addMoveLog(`Buscando Itens ${offset + 1} a ${Math.min(offset + BATCH_SIZE, totalItems)}...`);
+        addItemLog(`Buscando Itens ${offset + 1} a ${Math.min(offset + BATCH_SIZE, totalItems)}...`);
         const resList = await fetch(`https://pokeapi.co/api/v2/item?limit=${BATCH_SIZE}&offset=${offset}`);
         const listData = await resList.json();
 
@@ -221,8 +283,9 @@ export default function AdminPanelPage() {
           <h1 className="text-3xl font-black flex items-center gap-3"><ShieldAlert className="text-red-500" /> Centro de Comando</h1>
           <p className="text-gray-400 mt-2">Área de sincronização de dados mestre da PokéAPI.</p>
         </div>
+        
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
           {/* CARD: ESPÉCIES */}
           <div className="bg-gray-800 border border-gray-700 p-6 rounded-2xl flex flex-col">
             <div className="flex items-center gap-3 mb-4"><Database className="text-blue-500" size={28} /><h2 className="text-xl font-bold">Espécies</h2></div>
@@ -246,16 +309,33 @@ export default function AdminPanelPage() {
             <div className="w-full h-2 bg-gray-900 rounded-full mb-4"><div className="h-full bg-yellow-500" style={{ width: `${(itemProgress / 2100) * 100}%` }} /></div>
             <button onClick={runItemsSync} disabled={isAnyRunning} className="w-full py-3 bg-yellow-600 hover:bg-yellow-700 disabled:bg-gray-700 rounded-xl font-bold">{isItemRunning ? "Carregando..." : "Sincronizar"}</button>
           </div>
+          <div className="bg-gray-800 border border-gray-700 p-6 rounded-2xl flex flex-col">
+            <div className="flex items-center gap-3 mb-4"><Package className="text-emerald-500" size={28} /><h2 className="text-xl font-bold">Pokedex Regional</h2></div>
+            <p className="text-sm text-gray-400 mb-6 flex-1">Relaciona Pokémon com jogos via IDs de API.</p>
+            <div className="w-full h-2 bg-gray-900 rounded-full mb-4"><div className="h-full bg-emerald-500" style={{ width: `${dexProgress}%` }} /></div>
+            <button onClick={runPokedexSync} disabled={isDexRunning || isAnyRunning} className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-700 rounded-xl font-bold">
+              {isDexRunning ? "Sincronizando..." : "Popular Pokédex"}
+            </button>
+          </div>
         </div>
+        
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mt-8">
           <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-xs text-gray-400 flex flex-col gap-1">
             <span className="text-gray-500 mb-2">--- Logs de Espécies ---</span>
             {pokeLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-green-400" : ""}>{msg}</span>))}
           </div>
           <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-xs text-gray-400 flex flex-col gap-1">
-            <span className="text-gray-500 mb-2">--- Logs de Sistema (Moves/Itens) ---</span>
+            <span className="text-gray-500 mb-2">--- Logs de Sistema (Moves) ---</span>
             {moveLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-green-400" : ""}>{msg}</span>))}
+          </div>
+          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-xs text-gray-400 flex flex-col gap-1">
+            <span className="text-gray-500 mb-2">--- Logs de Sistema (Itens) ---</span>
+            {itemLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-green-400" : ""}>{msg}</span>))}
+          </div>
+          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-xs text-gray-400 flex flex-col gap-1">
+            <span className="text-gray-500 mb-2">--- Logs de Sistema (Pokédex) ---</span>
+            {dexLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-green-400" : ""}>{msg}</span>))}
           </div>
         </div>
       </main>
