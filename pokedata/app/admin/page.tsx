@@ -74,7 +74,8 @@ const runPokedexSync = async () => {
         const pokeId = parseInt(urlParts[urlParts.length - 2]);
         return { 
           pokedex_id: dex.id, 
-          pokemon_id: pokeId 
+          pokemon_id: pokeId,
+          entry_number: entry.entry_number
         };
       });
 
@@ -133,6 +134,18 @@ const runPokedexSync = async () => {
           await Promise.all(specDetail.varieties.map(async (variety: any) => {
             const resPoke = await fetch(variety.pokemon.url);
             const pokeDetail = await resPoke.json();
+            const baseStats = pokeDetail.stats.reduce((acc: any, s: any) => {
+            const map: Record<string, string> = {
+              'hp': 'base_hp',
+              'attack': 'base_atk',
+              'defense': 'base_def',
+              'special-attack': 'base_spa',
+              'special-defense': 'base_spd',
+              'speed': 'base_spe'
+            };
+            if (map[s.stat.name]) acc[map[s.stat.name]] = s.base_stat;
+            return acc;
+          }, {});
 
             let formName = "default";
             if (!variety.is_default) formName = pokeDetail.name.replace(`${specDetail.name}-`, "");
@@ -159,8 +172,15 @@ const runPokedexSync = async () => {
               is_legendary: specDetail.is_legendary,
               is_mythical: specDetail.is_mythical,
               genus: genusText,
-              games: Array.from(presentInGames) // Salva o array de strings com as versões
+              games: Array.from(presentInGames), // Salva o array de strings com as versões
+              base_hp : baseStats.hp,
+              base_atk : baseStats.attack,
+              base_def : baseStats.defense,
+              base_spa : baseStats.special_attack,
+              base_spd : baseStats.special_defense,
+              base_spe : baseStats.speed
             });
+            
 
             for (const t of pokeDetail.types) {
               const typeObj = dbTypes.find(type => type.name === t.type.name);
