@@ -14,7 +14,6 @@ interface UserContextType {
   color2: string;
   updateFavorite: (pokemonId: number, isShiny: boolean) => Promise<void>;
   loading: boolean;
-  is_admin: boolean;
 }
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
