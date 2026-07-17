@@ -173,12 +173,12 @@ const runPokedexSync = async () => {
               is_mythical: specDetail.is_mythical,
               genus: genusText,
               games: Array.from(presentInGames), // Salva o array de strings com as versões
-              base_hp : baseStats.hp,
-              base_atk : baseStats.attack,
-              base_def : baseStats.defense,
-              base_spa : baseStats.special_attack,
-              base_spd : baseStats.special_defense,
-              base_spe : baseStats.speed
+              base_hp: baseStats.base_hp || 0,
+              base_atk: baseStats.base_atk || 0,
+              base_def: baseStats.base_def || 0,
+              base_spa: baseStats.base_spa || 0,
+              base_spd: baseStats.base_spd || 0,
+              base_spe: baseStats.base_spe || 0
             });
             
 
