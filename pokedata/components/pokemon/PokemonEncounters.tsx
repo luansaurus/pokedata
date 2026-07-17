@@ -2,18 +2,52 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Loader2, MapPin, AlertCircle, Gamepad2, Layers, Pickaxe } from "lucide-react";
+import { Loader2, MapPin, AlertCircle, Gamepad2, Layers, Pickaxe, Footprints } from "lucide-react";
 
-interface GameInfo { id: number; api_name: string; title: string; console: string; generation: number; version_group: string; logo?: string; }
+interface GameInfo { 
+  id: number; 
+  api_name: string; 
+  title: string; 
+  console: string; 
+  generation: number; 
+  version_group: string; 
+  logo?: string; 
+}
+
+// NOVO: Estrutura detalhada para armazenar informações ricas do encontro
+interface EncounterDetail {
+  place: string;
+  method: string;
+  level: string;
+  chance: string;
+}
 
 interface EncounterData {
-  places: string[];
+  places: EncounterDetail[];
   isDlc: boolean;
   title: string;
   console: string;
   isWild: boolean;
   id: number;
 }
+
+// Dicionário simples para traduzir os métodos mais comuns da PokéAPI
+const translateMethod = (methodName: string) => {
+  const methods: Record<string, string> = {
+    "walk": "Grama Alta / Caverna",
+    "surf": "Surfando na Água",
+    "old-rod": "Vara Velha",
+    "good-rod": "Vara Boa",
+    "super-rod": "Vara Super",
+    "wanderer": "Visível no Mapa (Wanderer)",
+    "gift": "Presente de NPC",
+    "squirt-bottle": "Uso de Item (Squirt Bottle)",
+    "headbutt": "Cabeçada em Árvore",
+    "rock-smash": "Quebrando Pedras",
+    "dark-grass": "Grama Escura"
+  };
+  return methods[methodName] || methodName.replace(/-/g, " ");
+};
 
 export default function PokemonEncounters({ pokemonData, encountersUrl, dbGames, accentColor }: { pokemonData: any, encountersUrl: string, dbGames: GameInfo[], accentColor?: string }) {
   const searchParams = useSearchParams();
@@ -30,83 +64,85 @@ export default function PokemonEncounters({ pokemonData, encountersUrl, dbGames,
     if (selectedGameParam) setActiveFilter(selectedGameParam);
   }, [selectedGameParam]);
 
-// ... (imports permanecem iguais)
-
-// Substitua o useEffect original por esta versão robusta
-useEffect(() => {
-  const fetchEncounters = async () => {
-    try {
-      setLoading(true);
-      const grouped: Record<string, EncounterData> = {};
-
-      // 1. Busca os dados de Encontros da API
-      const res = await fetch(encountersUrl);
-      const data = await res.json();
-
-      // 2. Parser Agressivo
-      data.forEach((location: any) => {
-        const placeName = location.location_area.name.replace(/-/g, " ");
+  useEffect(() => {
+    const fetchEncounters = async () => {
+      try {
+        setLoading(true);
         
-        // Verifica todos os detalhes de versão, mesmo que pareçam incompletos
-        location.version_details.forEach((v: any) => {
-          const apiName = v.version.name;
+        // 1. Descobre a pré-evolução para a dica contextual
+        const speciesRes = await fetch(pokemonData.species.url);
+        const speciesData = await speciesRes.json();
+        if (speciesData.evolves_from_species) {
+          setEvolvesFrom(speciesData.evolves_from_species.name);
+        }
+
+        const grouped: Record<string, EncounterData> = {};
+
+        // 2. Lê os encontros selvagens da API
+        const res = await fetch(encountersUrl);
+        const data = await res.json();
+
+        data.forEach((location: any) => {
+          const placeName = location.location_area.name.replace(/-/g, " ");
           
-          // Encontra o jogo no seu banco, ignorando diferenças de nome entre API e DB
-          const dbGame = dbGames.find(g => 
-            g.api_name === apiName || 
-            g.version_group === apiName ||
-            apiName.includes(g.api_name)
-          );
-          
-          if (dbGame) {
-            if (!grouped[dbGame.api_name]) {
-              grouped[dbGame.api_name] = { 
-                places: [], 
-                isDlc: /disk|mask|dlc|expansion|armor|tundra/i.test(dbGame.title), 
-                title: dbGame.title, 
-                console: dbGame.console, 
-                isWild: true, 
-                id: dbGame.id 
+          location.version_details.forEach((v: any) => {
+            const apiName = v.version.name;
+            
+            // Busca permissiva para não perder DLCs ou nomes fragmentados
+            const dbGame = dbGames.find(g => 
+              g.api_name === apiName || 
+              g.version_group === apiName || 
+              apiName.includes(g.api_name)
+            );
+            
+            if (dbGame) {
+              if (!grouped[dbGame.api_name]) {
+                const isDlc = /disk|mask|dlc|expansion|armor|tundra/i.test(dbGame.title) || /teal-mask|indigo-disk|isle-of-armor|crown-tundra/i.test(dbGame.api_name);
+                grouped[dbGame.api_name] = { 
+                  places: [], isDlc, title: dbGame.title, console: dbGame.console, isWild: true, id: dbGame.id 
+                };
+              }
+
+              // Extrai os detalhes riquíssimos da API
+              const bestDetail = v.encounter_details[0]; 
+              const detail: EncounterDetail = {
+                place: placeName,
+                method: bestDetail.method.name,
+                level: bestDetail.min_level === bestDetail.max_level ? `${bestDetail.min_level}` : `${bestDetail.min_level}-${bestDetail.max_level}`,
+                chance: `${bestDetail.chance}%`
               };
+
+              // Evita duplicatas do mesmo local e método
+              if (!grouped[dbGame.api_name].places.find(p => p.place === detail.place && p.method === detail.method)) {
+                grouped[dbGame.api_name].places.push(detail);
+              }
             }
-            // Adiciona o local se ainda não estiver na lista
-            if (!grouped[dbGame.api_name].places.includes(placeName)) {
-              grouped[dbGame.api_name].places.push(placeName);
-            }
+          });
+        });
+
+        // 3. Preenche lacunas: Se o jogo participa, mas não tem locais, adiciona o card vazio
+        const presentInGames = new Set<string>();
+        pokemonData.game_indices.forEach((g: any) => presentInGames.add(g.version.name));
+        pokemonData.moves.forEach((m: any) => m.version_group_details.forEach((vgd: any) => presentInGames.add(vgd.version_group.name)));
+
+        dbGames.forEach(game => {
+          if ((presentInGames.has(game.api_name) || presentInGames.has(game.version_group)) && !grouped[game.api_name]) {
+            const isDlc = /disk|mask|dlc|expansion|armor|tundra/i.test(game.title) || /teal-mask|indigo-disk|isle-of-armor|crown-tundra/i.test(game.api_name);
+            grouped[game.api_name] = { 
+              places: [], isDlc, title: game.title, console: game.console, isWild: false, id: game.id 
+            };
           }
         });
-      });
-
-      // 3. Fallback: Se o jogo participa mas não tem locais no endpoint de encounters,
-      // ele ainda deve aparecer como "Obtenção Alternativa"
-      const allGameIndices = new Set([
-        ...pokemonData.game_indices.map((g: any) => g.version.name),
-        ...pokemonData.moves.flatMap((m: any) => m.version_group_details.map((vgd: any) => vgd.version_group.name))
-      ]);
-
-      dbGames.forEach(game => {
-        if ((allGameIndices.has(game.api_name) || allGameIndices.has(game.version_group)) && !grouped[game.api_name]) {
-           grouped[game.api_name] = { 
-             places: [], 
-             isDlc: /disk|mask|dlc|expansion|armor|tundra/i.test(game.title), 
-             title: game.title, 
-             console: game.console, 
-             isWild: false, 
-             id: game.id 
-           };
-        }
-      });
-      
-      setEncounters(grouped);
-    } catch (error) {
-      console.error("Erro ao buscar encontros:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-  
-  fetchEncounters();
-}, [encountersUrl, dbGames, pokemonData]);
+        
+        setEncounters(grouped);
+      } catch (error) {
+        console.error("Erro ao processar encontros", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchEncounters();
+  }, [encountersUrl, dbGames, pokemonData]);
 
   const handleClearFilter = () => {
     setActiveFilter("all");
@@ -119,7 +155,7 @@ useEffect(() => {
       const filtered = Object.entries(encounters).find(([apiName]) => apiName === activeFilter);
       return filtered ? [filtered[1]] : [];
     }
-    // ORDENAÇÃO: Do jogo mais novo (Maior ID no banco) para o mais antigo
+    // Sempre do mais novo para o mais antigo
     return entries.sort((a, b) => b.id - a.id);
   }, [encounters, activeFilter]);
 
@@ -147,7 +183,7 @@ useEffect(() => {
           
           <div className="flex gap-2">
             <select 
-              className="px-4 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white font-bold text-sm w-full sm:w-auto" 
+              className="px-4 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white font-bold text-sm w-full sm:w-auto outline-none" 
               style={{ borderBottomColor: accentColor, borderBottomWidth: '3px' }} 
               value={activeFilter} 
               onChange={(e) => {
@@ -193,21 +229,36 @@ useEffect(() => {
             </div>
             
             {info.places.length > 0 ? (
-              <ul className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-2">
-                {info.places.map(p => (
-                  <li key={p} className="text-sm font-medium text-gray-300 capitalize flex items-start gap-2 p-2 hover:bg-gray-700/30 rounded-lg transition-colors">
-                    <MapPin size={14} className="text-gray-500 mt-0.5 shrink-0 group-hover:text-blue-400 transition-colors" /> 
-                    {p}
+              <ul className="space-y-3 max-h-60 overflow-y-auto custom-scrollbar pr-2">
+                {info.places.map((p, idx) => (
+                  <li key={idx} className="bg-gray-900/50 p-3 rounded-lg border border-gray-700/50 hover:bg-gray-700/30 transition-colors">
+                    <div className="flex justify-between items-start gap-2 mb-1">
+                      <span className="text-sm font-bold capitalize flex items-start gap-2 text-white leading-tight">
+                        <MapPin size={14} className="text-blue-400 shrink-0 mt-0.5" /> 
+                        {p.place}
+                      </span>
+                      <span className="text-[10px] font-mono font-black bg-blue-500/20 text-blue-300 px-1.5 py-0.5 rounded shrink-0 shadow-sm border border-blue-500/20">
+                        {p.chance}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-gray-400 flex justify-between items-center pl-5">
+                      <span className="capitalize font-bold text-gray-300 flex items-center gap-1.5">
+                        <Footprints size={12} className="text-gray-500" /> {translateMethod(p.method)}
+                      </span>
+                      <span className="font-mono font-bold bg-black/30 px-1.5 rounded text-gray-300">Lv. {p.level}</span>
+                    </div>
                   </li>
                 ))}
               </ul>
             ) : (
               <div className="p-3 bg-gray-900/50 rounded-lg border border-gray-700/50 border-dashed text-sm text-gray-400">
-                <p className="flex items-center gap-2 mb-1 font-bold text-gray-300"><Pickaxe size={14} className="text-yellow-500" /> Método de Obtenção Alternativo</p>
+                <p className="flex items-center gap-2 mb-1 font-bold text-gray-300">
+                  <Pickaxe size={14} className="text-yellow-500" /> Método de Obtenção Alternativo
+                </p>
                 <p className="pl-5 text-gray-500 text-xs leading-relaxed">
                   {evolvesFrom 
-                    ? `Não capturável de forma selvagem nesta versão. Consiga um ${evolvesFrom.replace("-", " ")} e realize o método de evolução correspondente.` 
-                    : "Pode ser obtido via Cruzamento (Ovo), revivendo Fósseis, Eventos Especiais ou Troca com NPCs."}
+                    ? `Não há registros de caça selvagem nesta versão. Tente evoluir um ${evolvesFrom.replace("-", " ")} aplicando o método correspondente.` 
+                    : "Obtenção exclusiva via Cruzamento no Daycare, Ressurreição de Fósseis, Eventos Especiais in-game ou Distribuições Oficiais."}
                 </p>
               </div>
             )}
