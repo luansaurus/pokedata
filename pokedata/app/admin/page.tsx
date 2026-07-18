@@ -225,7 +225,15 @@ const runPokedexSync = async () => {
         await Promise.all(listData.results.map(async (item: any) => {
           const resDetail = await fetch(item.url);
           const detail = await resDetail.json();
+          
+          // 1. Pega a descrição curta (Short Effect)
           const englishEffect = detail.effect_entries?.find((e: any) => e.language.name === "en");
+          
+          // 2. Pega a descrição de Lore (Flavor Text) - Pegamos a última disponível em inglês
+          const englishFlavor = detail.flavor_text_entries
+            ?.filter((f: any) => f.language.name === "en")
+            ?.pop(); // .pop() pega a última entrada, que geralmente é a da geração mais recente
+
           const matchedType = dbTypes?.find(t => t.name === detail.type.name);
 
           movesBatch.push({
@@ -238,7 +246,8 @@ const runPokedexSync = async () => {
             damage_class: detail.damage_class?.name || "status",
             type_id: matchedType ? matchedType.id : null,
             effect_short: englishEffect ? englishEffect.short_effect : null,
-            effect: englishEffect ? englishEffect.effect : null
+            effect: englishEffect ? englishEffect.effect : null,
+            effect_full: englishFlavor ? englishFlavor.flavor_text.replace(/[\n\f\r]/g, " ") : null // <--- NOVA COLUNA
           });
         }));
 
