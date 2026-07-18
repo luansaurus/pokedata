@@ -26,6 +26,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR" className={`${jakarta.variable} ${jetbrains.variable}`}>
+      <head>
+        <meta name="google" content="notranslate" />
+      </head>
       <body className="bg-gray-900 text-white antialiased font-sans">
         <UserProvider>
           {children}
