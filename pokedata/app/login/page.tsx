@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
-import { Loader2, AlertCircle } from "lucide-react";
+import { Loader2, AlertCircle, LogIn, Mail, Lock } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -33,60 +33,68 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-900 px-4">
-      <div className="max-w-md w-full bg-gray-800 rounded-2xl shadow-2xl p-8 border-t-8 border-blue-500">
+    <div className="min-h-screen flex items-center justify-center bg-gray-950 px-4 animate-fade-in">
+      {/* Container Principal */}
+      <div className="max-w-sm w-full bg-gray-800 border-4 border-gray-950 rounded-3xl shadow-neo p-8">
+        
         <div className="text-center mb-8">
-          <h2 className="text-3xl font-bold text-white mb-2">Bem-vindo de volta!</h2>
-          <p className="text-gray-400 text-sm">Acesse seu Pokedata.</p>
+          <h2 className="text-2xl font-black uppercase tracking-widest text-white mb-2">Login</h2>
+          <p className="text-gray-400 font-bold text-xs uppercase tracking-widest">Acesse sua Pokédex</p>
         </div>
 
         {errorMsg && (
-          <div className="mb-6 p-4 bg-red-500/15 border border-red-500/30 rounded-xl flex gap-3 text-red-400 text-sm animate-fade-in">
+          <div className="mb-6 p-4 bg-red-600 border-4 border-gray-950 rounded-xl flex gap-3 text-white text-xs font-black uppercase tracking-widest animate-fade-in">
             <AlertCircle className="w-5 h-5 shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
         
         <form onSubmit={handleLogin} className="space-y-5">
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">E-mail</label>
-            <input
-              type="email"
-              required
-              className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
+          <div className="relative">
+            <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 ml-1">E-mail</label>
+            <div className="relative">
+              <Mail className="absolute left-3 top-3.5 text-gray-500" size={18} />
+              <input
+                type="email"
+                required
+                className="w-full pl-10 pr-4 py-3 bg-gray-950 border-4 border-gray-950 rounded-2xl text-white font-bold text-sm outline-none focus:border-[#00E5FF] transition-colors shadow-inner"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-sm font-medium text-gray-300">Senha</label>
-              <Link href="/forgot-password" className="text-xs text-blue-400 hover:text-blue-300">
+          <div className="relative">
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Senha</label>
+              <Link href="/forgot-password" className="text-[9px] font-black text-[#00E5FF] uppercase hover:underline">
                 Esqueceu a senha?
               </Link>
             </div>
-            <input
-              type="password"
-              required
-              className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+            <div className="relative">
+              <Lock className="absolute left-3 top-3.5 text-gray-500" size={18} />
+              <input
+                type="password"
+                required
+                className="w-full pl-10 pr-4 py-3 bg-gray-950 border-4 border-gray-950 rounded-2xl text-white font-bold text-sm outline-none focus:border-[#00E5FF] transition-colors shadow-inner"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
           </div>
 
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-3 bg-blue-600 hover:bg-blue-700 rounded-lg text-white font-bold text-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full py-4 bg-[#00E5FF] border-4 border-gray-950 rounded-2xl text-gray-950 font-black text-sm uppercase tracking-widest hover:bg-cyan-400 transition-all shadow-neo active:translate-y-1 active:shadow-none flex items-center justify-center gap-2"
           >
-            {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Entrar"}
+            {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <><LogIn size={18} /> Entrar</>}
           </button>
         </form>
 
-        <p className="mt-8 text-center text-sm text-gray-400">
+        <p className="mt-8 text-center text-[10px] font-black text-gray-500 uppercase tracking-widest">
           Novo por aqui?{" "}
-          <Link href="/register" className="text-blue-400 hover:text-blue-300 font-bold">
+          <Link href="/register" className="text-white hover:text-[#00E5FF] underline transition-colors">
             Crie sua conta
           </Link>
         </p>

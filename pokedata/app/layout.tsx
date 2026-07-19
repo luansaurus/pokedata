@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Nunito, Press_Start_2P } from "next/font/google";
 import "./globals.css";
 import { UserProvider } from "../contexts/UserContext";
+import ScrollControls from "@/components/layout/ScrollControls";
 
 const nunito = Nunito({
   subsets: ["latin"],
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <UserProvider>
           {children}
         </UserProvider>
+        <ScrollControls />
       </body>
     </html>
   );

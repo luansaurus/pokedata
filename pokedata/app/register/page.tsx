@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
-import { Sparkles, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { Sparkles, Loader2, CheckCircle2, AlertCircle, ChevronDown, User, Mail, Lock } from "lucide-react";
+
 
 interface Pokemon {
   id: number;
@@ -160,156 +161,88 @@ export default function RegisterPage() {
     }
   };
 
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-900 px-4 py-8 transition-colors duration-700">
+return (
+    <div className="min-h-screen flex items-center justify-center bg-gray-950 p-4 animate-fade-in">
       <div 
-        className="max-w-2xl w-full bg-gray-800 rounded-2xl shadow-2xl p-8 border-t-8 transition-all duration-700" 
-        style={{ borderColor: color1 }}
+        className="max-w-2xl w-full bg-gray-800 border-4 border-gray-950 rounded-3xl shadow-neo p-8 transition-colors duration-700"
+        style={{ borderTop: `8px solid ${color1 !== defaultColor ? color1 : '#4B5563'}` }}
       >
-        <div className="text-center mb-6">
-          <h2 className="text-3xl font-bold text-white mb-2">Seu Parceiro Inicial</h2>
-          <p className="text-gray-400 text-sm">Escolha seu Pokémon favorito para personalizar seu perfil.</p>
+        
+        <div className="text-center mb-8">
+          <h2 className="text-2xl font-black uppercase tracking-widest text-white mb-2">Novo Treinador</h2>
+          <p className="text-gray-400 font-bold text-xs uppercase tracking-widest">Escolha seu parceiro inicial e comece sua jornada.</p>
         </div>
 
-        {successMsg && (
-          <div className="mb-6 p-4 bg-green-500/15 border border-green-500/30 rounded-xl flex gap-3 text-green-400 text-sm animate-fade-in">
-            <CheckCircle2 className="w-5 h-5 shrink-0" />
-            <span>{successMsg}</span>
+        {/* Mensagens de feedback (Mantidas mas com estilo aplicado) */}
+        {(successMsg || errorMsg) && (
+          <div className={`mb-6 p-4 border-4 border-gray-950 rounded-xl flex gap-3 text-xs font-black uppercase tracking-widest ${successMsg ? "bg-emerald-500 text-gray-950" : "bg-red-600 text-white"}`}>
+            {successMsg ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
+            <span>{successMsg || errorMsg}</span>
           </div>
         )}
 
-        {errorMsg && (
-          <div className="mb-6 p-4 bg-red-500/15 border border-red-500/30 rounded-xl flex gap-3 text-red-400 text-sm animate-fade-in">
-            <AlertCircle className="w-5 h-5 shrink-0" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center gap-4 mb-4">
-          <select 
-            className="flex-1 px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white text-sm focus:outline-none"
-            value={genFilter}
-            onChange={(e) => setGenFilter(Number(e.target.value))}
-          >
-            <option value={0}>Todas as Gerações</option>
-            {GENERATIONS.map((gen, idx) => (
-              <option key={idx} value={idx + 1}>{gen.label}</option>
-            ))}
+        {/* Filtros */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+          <select className="col-span-2 md:col-span-1 p-3 bg-gray-950 border-4 border-gray-950 rounded-xl font-black text-[10px] uppercase text-white outline-none" value={genFilter} onChange={(e) => setGenFilter(Number(e.target.value))}>
+            <option value={0}>Todas Gerações</option>
+            {GENERATIONS.map((gen, idx) => <option key={idx} value={idx + 1}>{gen.label}</option>)}
           </select>
-
-          <select 
-            className="flex-1 px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white text-sm focus:outline-none"
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-          >
-            <option value="all">Todos os Tipos</option>
-            {availableTypes.map((t) => (
-              <option key={t.name} value={t.name} className="capitalize">{t.name}</option>
-            ))}
+          
+          <select className="p-3 bg-gray-950 border-4 border-gray-950 rounded-xl font-black text-[10px] uppercase text-white outline-none" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+            <option value="all">Todos Tipos</option>
+            {availableTypes.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}
           </select>
 
           <button
-            type="button"
             onClick={() => setIsShiny(!isShiny)}
-            className={`p-2 rounded-lg border transition-all ${
-              isShiny ? "bg-yellow-500/20 border-yellow-500 text-yellow-400" : "bg-gray-700 border-gray-600 text-gray-400 hover:bg-gray-600"
-            }`}
-            title="Alternar versão Shiny"
+            className={`flex items-center justify-center p-3 rounded-xl border-4 border-gray-950 transition-all ${isShiny ? "bg-yellow-400 text-gray-950" : "bg-gray-950 text-gray-500"}`}
           >
-            <Sparkles size={20} />
+            <Sparkles size={18} />
           </button>
         </div>
 
-        <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2 max-h-60 overflow-y-auto p-2 bg-gray-900/50 rounded-xl mb-6 custom-scrollbar">
+        {/* Grid de Seleção de Pokemon */}
+        <div className="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 gap-2 max-h-48 overflow-y-auto p-4 bg-gray-950 rounded-2xl border-4 border-gray-900 mb-6 custom-scrollbar">
           {filteredPokemon.map((p) => {
             const isSelected = selectedPokemonId === p.id;
             const spriteUrl = isShiny ? (p.sprite_shiny || p.sprite_default) : p.sprite_default;
-            
             return (
               <div
                 key={p.id}
                 onClick={() => setSelectedPokemonId(p.id)}
-                className={`cursor-pointer rounded-lg border-2 p-1 transition-all ${
-                  isSelected ? "bg-gray-700 shadow-lg scale-105" : "border-transparent hover:border-gray-600 hover:bg-gray-800"
-                }`}
+                className={`cursor-pointer rounded-lg border-2 p-1 transition-all ${isSelected ? "bg-gray-700 shadow-neo scale-110" : "hover:bg-gray-800"}`}
                 style={isSelected ? { borderColor: color1 } : {}}
               >
-                <img src={spriteUrl} alt={p.name} className="w-full h-auto object-contain rendering-pixelated" loading="lazy" />
+                <img src={spriteUrl} alt={p.name} className="w-full rendering-pixelated" />
               </div>
             );
           })}
-          {filteredPokemon.length === 0 && (
-            <div className="col-span-full text-center py-8 text-gray-500">Nenhum Pokémon encontrado.</div>
-          )}
         </div>
 
-        <form onSubmit={handleRegister} className="space-y-4 max-w-md mx-auto">
-          {selectedPokemonId && selectedPokemonTypes.length > 0 && (
-            <div className="flex justify-center gap-3 mb-2 animate-fade-in">
-              {selectedPokemonTypes.map((t) => (
-                <div key={t.name} className="flex items-center gap-2 px-3 py-1 rounded-full bg-gray-900 border border-gray-700">
-                  <img src={t.icon} alt={t.name} className="w-4 h-4" />
-                  <span className="text-xs font-bold text-white uppercase" style={{ color: t.color }}>{t.name}</span>
-                </div>
-              ))}
-            </div>
-          )}
-          
-          <div>
-            <input 
-              type="text" 
-              required
-              placeholder="Nome do Treinador" 
-              className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none" 
-              value={trainerName}
-              onChange={(e) => setTrainerName(e.target.value)}
-            />
+        {/* Campos de Input */}
+        <form onSubmit={handleRegister} className="space-y-4">
+          <div className="relative">
+            <User className="absolute left-3 top-4 text-gray-500" size={18} />
+            <input type="text" required placeholder="NOME DO TREINADOR" className="w-full pl-10 p-4 bg-gray-950 border-4 border-gray-950 rounded-2xl font-black text-white outline-none focus:border-[#00E5FF] shadow-inner" value={trainerName} onChange={(e) => setTrainerName(e.target.value)} />
           </div>
-          <div>
-            <input 
-              type="email" 
-              required
-              placeholder="E-mail" 
-              className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none" 
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
+          <div className="relative">
+            <Mail className="absolute left-3 top-4 text-gray-500" size={18} />
+            <input type="email" required placeholder="E-MAIL" className="w-full pl-10 p-4 bg-gray-950 border-4 border-gray-950 rounded-2xl font-black text-white outline-none focus:border-[#00E5FF] shadow-inner" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
-          <div>
-            <input 
-              type="password" 
-              required
-              placeholder="Senha" 
-              className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none" 
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+          <div className="relative">
+            <Lock className="absolute left-3 top-4 text-gray-500" size={18} />
+            <input type="password" required placeholder="SENHA" className="w-full pl-10 p-4 bg-gray-950 border-4 border-gray-950 rounded-2xl font-black text-white outline-none focus:border-[#00E5FF] shadow-inner" value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
 
           <button
             type="submit"
             disabled={!selectedPokemonId || isLoading}
-            style={selectedPokemonId ? buttonStyle : { background: defaultColor }}
-            className={`w-full py-3 rounded-lg text-white font-bold text-lg transition-all shadow-lg flex items-center justify-center gap-2 ${
-              selectedPokemonId && !isLoading ? "hover:scale-[1.02] active:scale-95" : "opacity-50 cursor-not-allowed"
-            }`}
+            style={selectedPokemonId ? { background: `linear-gradient(135deg, ${color1}, ${color2})` } : { background: '#4B5563' }}
+            className="w-full py-4 rounded-2xl border-4 border-gray-950 font-black text-white uppercase tracking-widest hover:scale-[1.01] transition-all shadow-neo active:translate-y-1 active:shadow-none"
           >
-            {isLoading ? (
-              <>
-                <Loader2 className="w-5 h-5 animate-spin" />
-                <span>Registrando treinador...</span>
-              </>
-            ) : selectedPokemonId ? (
-              "Começar Jornada"
-            ) : (
-              "Escolha um Pokémon"
-            )}
+            {isLoading ? <Loader2 className="animate-spin mx-auto" /> : "COMEÇAR JORNADA"}
           </button>
         </form>
-        
-        <p className="mt-6 text-center text-sm text-gray-400">
-          Já é um mestre? <Link href="/login" className="font-bold hover:underline" style={{ color: color1 !== defaultColor ? color1 : "white" }}>Faça login</Link>
-        </p>
       </div>
     </div>
   );

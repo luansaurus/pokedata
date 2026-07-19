@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
-import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { Loader2, CheckCircle2, AlertCircle, Zap } from "lucide-react";
 
 export default function AuthCallbackPage() {
   const router = useRouter();
@@ -11,25 +11,20 @@ export default function AuthCallbackPage() {
   const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
-    // Ouve as mudanças de autenticação do Supabase.
-    // Assim que o link confirmar o login (SIGNED_IN), jogamos para o dashboard.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_IN" && session) {
         setStatus("success");
-        setTimeout(() => {
-          router.push("/dashboard");
-        }, 2000);
+        setTimeout(() => router.push("/dashboard"), 2000);
       }
     });
 
-    // Timeout de segurança: se em 8 segundos nada acontecer, avisa o usuário.
     const timeout = setTimeout(() => {
       supabase.auth.getSession().then(({ data: { session } }) => {
         if (session) {
           router.push("/dashboard");
         } else {
           setStatus("error");
-          setErrorMsg("Não conseguimos confirmar sua sessão automaticamente. Por favor, tente fazer login.");
+          setErrorMsg("Não conseguimos confirmar sua sessão automaticamente.");
         }
       });
     }, 8000);
@@ -41,38 +36,55 @@ export default function AuthCallbackPage() {
   }, [router]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-900 px-4">
-      <div className="max-w-md w-full bg-gray-800 rounded-2xl shadow-2xl p-8 text-center border-t-8 border-yellow-500">
+    <div className="min-h-screen flex items-center justify-center bg-gray-950 px-4 animate-fade-in">
+      {/* Container Neo-Brutalista */}
+      <div className="max-w-sm w-full bg-gray-800 border-4 border-gray-950 rounded-3xl shadow-neo p-8 text-center">
+        
         {status === "confirming" && (
-          <div className="flex flex-col items-center gap-4">
-            <Loader2 className="w-12 h-12 text-yellow-500 animate-spin" />
-            <h2 className="text-2xl font-bold text-white">Validando sua Insígnia...</h2>
-            <p className="text-gray-400 text-sm">Estamos confirmando sua conta e preparando sua Pokédex.</p>
+          <div className="flex flex-col items-center gap-6">
+            <div className="w-20 h-20 bg-gray-950 border-4 border-gray-900 rounded-full flex items-center justify-center shadow-inner">
+              <Loader2 className="w-10 h-10 text-[#00E5FF] animate-spin" strokeWidth={3} />
+            </div>
+            <div>
+              <h2 className="text-xl font-black uppercase tracking-widest text-white mb-2">Validando Insígnia</h2>
+              <p className="text-gray-400 font-bold text-xs uppercase tracking-widest">Aguarde enquanto autenticamos seu perfil...</p>
+            </div>
           </div>
         )}
 
         {status === "success" && (
-          <div className="flex flex-col items-center gap-4">
-            <CheckCircle2 className="w-12 h-12 text-green-500 animate-pulse" />
-            <h2 className="text-2xl font-bold text-white">Cadastro Confirmado!</h2>
-            <p className="text-gray-400 text-sm">Sua jornada está prestes a começar. Redirecionando...</p>
+          <div className="flex flex-col items-center gap-6">
+            <div className="w-20 h-20 bg-emerald-500 border-4 border-gray-950 rounded-full flex items-center justify-center shadow-neo">
+              <CheckCircle2 className="w-10 h-10 text-gray-950" strokeWidth={3} />
+            </div>
+            <div>
+              <h2 className="text-xl font-black uppercase tracking-widest text-white mb-2">Cadastro Confirmado!</h2>
+              <p className="text-gray-400 font-bold text-xs uppercase tracking-widest">Sua jornada está prestes a começar.</p>
+            </div>
           </div>
         )}
 
         {status === "error" && (
-          <div className="flex flex-col items-center gap-4">
-            <AlertCircle className="w-12 h-12 text-red-500" />
-            <h2 className="text-2xl font-bold text-white">Ops, algo deu errado!</h2>
-            <p className="text-red-400 text-sm mb-4">{errorMsg}</p>
-            <button
-              onClick={() => router.push("/login")}
-              className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold transition-all"
-            >
-              Ir para o Login
-            </button>
+          <div className="flex flex-col items-center gap-6">
+            <div className="w-20 h-20 bg-red-600 border-4 border-gray-950 rounded-full flex items-center justify-center shadow-neo">
+              <AlertCircle className="w-10 h-10 text-white" strokeWidth={3} />
+            </div>
+            <div>
+              <h2 className="text-xl font-black uppercase tracking-widest text-white mb-2">Ops! Falha na rede</h2>
+              <p className="text-red-400 font-bold text-xs uppercase tracking-widest mb-6">{errorMsg}</p>
+              <button
+                onClick={() => router.push("/login")}
+                className="w-full py-4 bg-gray-950 border-4 border-gray-950 rounded-2xl font-black text-white uppercase tracking-widest hover:bg-gray-700 transition-all shadow-neo active:translate-y-1 active:shadow-none"
+              >
+                Voltar ao Login
+              </button>
+            </div>
           </div>
         )}
       </div>
+      
+      {/* Decoração de fundo sutil */}
+      <Zap className="fixed top-10 right-10 text-gray-900 w-32 h-32" />
     </div>
   );
 }
