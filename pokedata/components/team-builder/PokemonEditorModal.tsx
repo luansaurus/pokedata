@@ -35,7 +35,6 @@ export default function PokemonEditorModal({ pokemon, selectedFormat, onClose, o
     setActiveForm(pokemon.build?.activeForm || pokemon.active_form || "base");
     setMoves(pokemon.build?.moves || pokemon.moves || [null, null, null, null]);
     
-    // Resgata a Habilidade
     if (pokemon.ability) {
         setSelectedAbility(pokemon.ability);
     } else if (pokemon.ability_id) {
@@ -58,16 +57,32 @@ export default function PokemonEditorModal({ pokemon, selectedFormat, onClose, o
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 animate-fade-in">
-      <div className="bg-gray-900 w-full max-w-4xl h-[95vh] md:h-[85vh] rounded-2xl md:rounded-3xl flex flex-col border border-gray-700 shadow-2xl overflow-hidden relative">
+    <div className="fixed inset-0 z-50 bg-gray-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 animate-fade-in">
+      <div className="bg-gray-800 w-full max-w-5xl h-[95vh] md:h-[85vh] rounded-3xl flex flex-col border-4 border-gray-950 shadow-neo overflow-hidden relative">
         
-        <div className="p-4 border-b border-gray-800 flex justify-between items-center bg-gray-900 z-20 shrink-0 shadow-sm">
-          <h2 className="font-black text-white uppercase tracking-wider">{pokemon.name.replace(/-/g, " ")}</h2>
-          <button onClick={onClose} className="p-1.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded-full transition-colors"><X size={20} /></button>
+        {/* HEADER */}
+        <div className="p-5 border-b-4 border-gray-950 flex justify-between items-center bg-gray-900 z-20 shrink-0 shadow-sm">
+          <div className="flex items-center gap-3">
+            <h2 className="font-black text-xl md:text-2xl text-white uppercase tracking-widest">
+              {pokemon.name.replace(/-/g, " ")}
+            </h2>
+            <span className="hidden sm:inline-block text-[10px] font-black uppercase tracking-widest text-[#00E5FF] bg-gray-950 border-2 border-gray-800 px-2 py-1 rounded shadow-inner">
+              Editor de Treinador
+            </span>
+          </div>
+          <button 
+            onClick={onClose} 
+            className="p-2 bg-red-600 border-2 border-gray-950 text-white hover:bg-red-500 rounded-xl transition-all shadow-neo active:translate-y-1 active:shadow-none"
+          >
+            <X size={20} strokeWidth={3} />
+          </button>
         </div>
 
+        {/* BODY */}
         <div className="flex flex-col md:flex-row flex-1 overflow-y-auto md:overflow-hidden custom-scrollbar">
-          <div className="w-full md:w-[35%] lg:w-[30%] p-4 border-b md:border-b-0 md:border-r border-gray-800 bg-gray-950 shrink-0 md:overflow-y-auto custom-scrollbar">
+          
+          {/* SIDEBAR ESQUERDA (Pokemon Info) */}
+          <div className="w-full md:w-[35%] lg:w-[32%] p-5 border-b-4 md:border-b-0 md:border-r-4 border-gray-950 bg-gray-900 shrink-0 md:overflow-y-auto custom-scrollbar">
             <PokemonInfo 
                 pokemon={pokemon} 
                 isShiny={isShiny} 
@@ -84,24 +99,46 @@ export default function PokemonEditorModal({ pokemon, selectedFormat, onClose, o
             />
           </div>    
 
-          <div className="flex-1 flex flex-col bg-gray-900 md:overflow-hidden shrink-0">
-            <div className="flex border-b border-gray-800 bg-gray-900 shrink-0 sticky top-0 z-10 md:static">
-              <button onClick={() => setActiveTab("stats")} className={`flex-1 py-3 font-bold text-sm flex items-center justify-center gap-2 border-b-2 transition-colors ${activeTab === "stats" ? "border-blue-500 text-blue-400" : "border-transparent text-gray-500 hover:text-gray-300"}`}>
-                <Activity size={18} /> Stats e EVs
+          {/* ÁREA PRINCIPAL (Tabs) */}
+          <div className="flex-1 flex flex-col bg-gray-800 md:overflow-hidden shrink-0">
+            
+            {/* TABS DE NAVEGAÇÃO */}
+            <div className="flex border-b-4 border-gray-950 bg-gray-900 shrink-0 sticky top-0 z-10 md:static p-3 gap-2">
+              <button 
+                onClick={() => setActiveTab("stats")} 
+                className={`flex-1 py-3 font-black text-[10px] md:text-xs uppercase tracking-widest rounded-xl flex items-center justify-center gap-2 transition-all border-2 active:translate-y-1 active:shadow-none ${
+                  activeTab === "stats" 
+                    ? "bg-[#00E5FF] text-gray-950 border-gray-950 shadow-sm" 
+                    : "bg-gray-800 text-gray-400 border-transparent hover:text-white hover:bg-gray-700"
+                }`}
+              >
+                <Activity size={18} strokeWidth={3} /> Stats & EVs
               </button>
-              <button onClick={() => setActiveTab("moves")} className={`flex-1 py-3 font-bold text-sm flex items-center justify-center gap-2 border-b-2 transition-colors ${activeTab === "moves" ? "border-purple-500 text-purple-400" : "border-transparent text-gray-500 hover:text-gray-300"}`}>
-                <Swords size={18} /> Moveset
+              
+              <button 
+                onClick={() => setActiveTab("moves")} 
+                className={`flex-1 py-3 font-black text-[10px] md:text-xs uppercase tracking-widest rounded-xl flex items-center justify-center gap-2 transition-all border-2 active:translate-y-1 active:shadow-none ${
+                  activeTab === "moves" 
+                    ? "bg-purple-500 text-white border-gray-950 shadow-sm" 
+                    : "bg-gray-800 text-gray-400 border-transparent hover:text-white hover:bg-gray-700"
+                }`}
+              >
+                <Swords size={18} strokeWidth={3} /> Moveset
               </button>
             </div>
 
-            <div className="flex-1 p-4 sm:p-6 md:overflow-y-auto custom-scrollbar">
+            {/* CONTEÚDO DAS TABS */}
+            <div className="flex-1 p-5 sm:p-6 md:overflow-y-auto custom-scrollbar">
+              
               {activeTab === "stats" && (
                 <>
-                <div className="bg-blue-900/20 border border-blue-500/30 text-blue-300 p-3 rounded-xl text-xs font-bold mb-4 flex justify-between">
-                    <span>Pontos Disponíveis:</span>
-                    <span className="text-white">{remainingEvs} / 510</span>
+                <div className="bg-gray-950 border-2 border-gray-900 text-[#00E5FF] px-4 py-3 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-widest mb-6 flex justify-between shadow-inner items-center">
+                    <span className="text-gray-400">Pontos de Esforço (EVs):</span>
+                    <span className={`text-sm font-pixel ${remainingEvs === 0 ? "text-emerald-400" : "text-[#00E5FF]"}`}>
+                      {remainingEvs} / 510
+                    </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-fade-in pb-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 animate-fade-in pb-4">
                   {Object.keys(evs).map((stat) => (
                     <StatControl 
                       key={stat} stat={stat} ev={getEv(stat)} iv={getIv(stat)} 
@@ -113,11 +150,21 @@ export default function PokemonEditorModal({ pokemon, selectedFormat, onClose, o
               )}
 
               {activeTab === "moves" && (
-                <div className="space-y-4 animate-fade-in pb-4">
-                  <p className="text-sm text-gray-400 mb-4">Selecione até 4 golpes para o seu Pokémon.</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-6 animate-fade-in pb-4">
+                  <div className="bg-gray-950 border-2 border-gray-900 text-gray-400 px-4 py-3 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-widest shadow-inner flex items-center gap-2">
+                    <Swords size={16} className="text-purple-500" />
+                    Monte o arsenal tático do seu Pokémon (Mín. 1, Máx. 4)
+                  </div>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {moves.map((move, index) => (
-                      <MoveSlot key={index} move={move} index={index} onClick={() => setEditingMoveIndex(index)} onRemove={() => handleRemoveMove(index)} />
+                      <MoveSlot 
+                        key={index} 
+                        move={move} 
+                        index={index} 
+                        onClick={() => setEditingMoveIndex(index)} 
+                        onRemove={() => handleRemoveMove(index)} 
+                      />
                     ))}
                   </div>
                 </div>
@@ -126,7 +173,8 @@ export default function PokemonEditorModal({ pokemon, selectedFormat, onClose, o
           </div>
         </div>
 
-        <div className="p-4 border-t border-gray-800 bg-gray-950 shrink-0 z-20 shadow-lg">
+        {/* FOOTER - BOTÃO SALVAR */}
+        <div className="p-5 border-t-4 border-gray-950 bg-gray-900 shrink-0 z-20 shadow-[0_-4px_10px_rgba(0,0,0,0.2)]">
           <button 
             disabled={saveStatus !== "idle"}
             onClick={async () => { 
@@ -148,15 +196,37 @@ export default function PokemonEditorModal({ pokemon, selectedFormat, onClose, o
               await new Promise(resolve => setTimeout(resolve, 1000));
               onClose(); 
             }}
-            className={`w-full py-3 rounded-xl font-bold text-white transition-all duration-300 shadow-lg flex items-center justify-center gap-2 ${saveStatus === "saving" ? "bg-blue-600 cursor-wait" : saveStatus === "success" ? "bg-green-700 cursor-default" : "bg-green-600 hover:bg-green-500 hover:scale-[1.01]"}`}
+            className={`w-full py-4 rounded-2xl border-4 border-gray-950 font-black text-xs md:text-sm uppercase tracking-widest transition-all shadow-neo active:translate-y-1 active:shadow-none flex items-center justify-center gap-3 ${
+              saveStatus === "saving" 
+                ? "bg-blue-600 text-white cursor-wait" 
+                : saveStatus === "success" 
+                  ? "bg-emerald-500 text-gray-950 cursor-default" 
+                  : "bg-blue-600 hover:bg-blue-500 text-white"
+            }`}
           >
-            {saveStatus === "saving" ? (<><Loader2 size={18} className="animate-spin" /> Salvando...</>) : saveStatus === "success" ? (<>Salvo! <Check size={18} /></>) : ("Salvar Alterações")}
+            {saveStatus === "saving" ? (
+              <><Loader2 size={20} className="animate-spin" strokeWidth={3} /> TRANSFERINDO DADOS...</>
+            ) : saveStatus === "success" ? (
+              <><Check size={20} strokeWidth={4} /> CONFIGURAÇÃO SALVA</>
+            ) : (
+              "SALVAR POKÉMON"
+            )}
           </button>
         </div>
       </div>
 
       {editingMoveIndex !== null && (
-        <MoveSelectorModal pokemonName={pokemon.name} selectedFormat={selectedFormat} onClose={() => setEditingMoveIndex(null)} onSelect={(selectedMove: any) => { const newMoves = [...moves]; newMoves[editingMoveIndex] = selectedMove; setMoves(newMoves); setEditingMoveIndex(null); }} />
+        <MoveSelectorModal 
+          pokemonName={pokemon.name} 
+          selectedFormat={selectedFormat} 
+          onClose={() => setEditingMoveIndex(null)} 
+          onSelect={(selectedMove: any) => { 
+            const newMoves = [...moves]; 
+            newMoves[editingMoveIndex] = selectedMove; 
+            setMoves(newMoves); 
+            setEditingMoveIndex(null); 
+          }} 
+        />
       )}
     </div>
   );

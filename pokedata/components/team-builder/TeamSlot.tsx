@@ -111,7 +111,6 @@ export default function TeamSlot({ pokemon, onEdit, onRemove, onUpdate }: TeamSl
             }
           });
 
-          // VALIDADOR DE HABILIDADE: Verifica se a habilidade atual existe na nova forma
           const validApiAbilities = data.abilities.map((a: any) => a.ability.name.replace(/-/g, " "));
           const currentAbilityName = localAbility?.name || pokemon.ability?.name;
           
@@ -119,7 +118,6 @@ export default function TeamSlot({ pokemon, onEdit, onRemove, onUpdate }: TeamSl
               (name: string) => name.toLowerCase() === currentAbilityName.toLowerCase()
           );
 
-          // Se for inválida (ex: mudou pra Mega) ou se não tiver nenhuma
           if (!isCurrentValid) {
             const fallbackAbilityName = validApiAbilities[0];
             
@@ -144,7 +142,6 @@ export default function TeamSlot({ pokemon, onEdit, onRemove, onUpdate }: TeamSl
               }
             }
           } else {
-             // A habilidade é válida, mas falta a descrição (ocorre no primeiro carregamento do time)
              const currentAbilityId = pokemon.ability?.id || pokemon.ability_id;
              if (!localAbility?.effect_short && currentAbilityId) {
                 const { data: dbAbility } = await supabase.from("ability").select("effect_short").eq("id", currentAbilityId).maybeSingle();
@@ -194,8 +191,8 @@ export default function TeamSlot({ pokemon, onEdit, onRemove, onUpdate }: TeamSl
       const typeInfo = TYPE_DATA[t.toLowerCase()];
       if (!typeInfo) return null;
       return (
-        <div key={t} className="w-5 h-5 rounded-full p-1 flex items-center justify-center border border-black/50 shadow-inner" style={{ backgroundColor: typeInfo.color }} title={t}>
-          <img src={typeInfo.icon} alt={t} className="w-full h-full drop-shadow" />
+        <div key={t} className="w-5 h-5 rounded-full p-1 flex items-center justify-center border-2 border-gray-950 shadow-inner" style={{ backgroundColor: typeInfo.color }} title={t}>
+          <img src={typeInfo.icon} alt={t} className="w-full h-full drop-shadow-sm" />
         </div>
       );
     });
@@ -204,61 +201,81 @@ export default function TeamSlot({ pokemon, onEdit, onRemove, onUpdate }: TeamSl
   const renderStat = (label: string, key: string, val: any) => {
     const mod = getNatureMod(nature, key);
     return (
-      <span className="text-gray-500 flex items-center gap-0.5 justify-center">
-        {label}: <span className={`font-bold ${mod === 1 ? 'text-red-400' : mod === -1 ? 'text-blue-400' : 'text-white'}`}>{val}</span>
+      <span className="text-gray-500 flex items-center gap-0.5 justify-center font-bold">
+        {label}: <span className={`font-pixel text-[9px] ${mod === 1 ? 'text-red-400' : mod === -1 ? 'text-[#00E5FF]' : 'text-white'}`}>{val}</span>
         {mod === 1 && <span className="text-[7px] text-red-400 -ml-0.5">▲</span>}
-        {mod === -1 && <span className="text-[7px] text-blue-400 -ml-0.5">▼</span>}
+        {mod === -1 && <span className="text-[7px] text-[#00E5FF] -ml-0.5">▼</span>}
       </span>
     );
   };
 
   return (
-    <div className="flex flex-col items-center justify-between w-full h-full p-2 sm:p-3 bg-gray-800/40 rounded-2xl border border-gray-700 relative overflow-hidden transition-all shadow-lg">
+    <div className="flex flex-col items-center justify-between w-full h-full p-3 bg-gray-800 rounded-2xl border-4 border-gray-950 relative overflow-hidden transition-all shadow-inner">
       
+      {/* Canto Superior Esquerdo - Mega Evolução */}
       <div className="absolute top-2 left-2 flex gap-1 z-10">
         {pokemon.has_mega && (
-          <button onClick={handleToggleMega} className={`p-1 rounded-full transition-all ${activeForm === "mega" ? "bg-cyan-500/20 scale-110" : "hover:bg-gray-700"}`} title="Alternar Mega Evolução">
-            <img src="https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png" className={`w-4 h-4 drop-shadow-md transition-all ${activeForm === "mega" ? "opacity-100" : "opacity-40 grayscale"}`} alt="Mega" />
+          <button 
+            onClick={handleToggleMega} 
+            className={`p-1 rounded-full transition-all border-2 ${activeForm === "mega" ? "bg-purple-900 border-purple-500 shadow-neo" : "bg-gray-900 border-gray-800 hover:border-gray-500"}`} 
+            title="Alternar Mega Evolução"
+          >
+            <img src="https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png" className={`w-4 h-4 drop-shadow-md transition-all rendering-pixelated ${activeForm === "mega" ? "opacity-100" : "opacity-40 grayscale"}`} alt="Mega" />
           </button>
         )}
       </div>
+
+      {/* Canto Superior Direito - Shiny */}
       <div className="absolute top-2 right-2 flex gap-1 z-10">
-        <button onClick={handleToggleShiny} className={`p-1 rounded-full transition-all ${isShiny ? "bg-yellow-500/20 scale-110" : "hover:bg-gray-700"}`} title="Alternar Shiny">
-          <Sparkles size={14} className={`drop-shadow-md transition-all ${isShiny ? "text-yellow-400" : "text-gray-500 opacity-40"}`} fill="currentColor" />
+        <button 
+          onClick={handleToggleShiny} 
+          className={`p-1.5 rounded-full transition-all border-2 ${isShiny ? "bg-yellow-900/50 border-poke-yellow shadow-neo text-poke-yellow" : "bg-gray-900 border-gray-800 text-gray-600 hover:border-gray-500"}`} 
+          title="Alternar Shiny"
+        >
+          <Sparkles size={14} className="drop-shadow-sm" fill={isShiny ? "currentColor" : "none"} />
         </button>
       </div>
       
-      {loading ? (
-        <Loader2 className="w-12 h-12 text-gray-600 animate-spin my-4" />
-      ) : (
-        <img src={sprite} alt={pokemon.name} className="w-16 h-16 sm:w-20 sm:h-20 object-contain rendering-pixelated drop-shadow-lg my-1 transition-transform hover:scale-105" />
-      )}
+      {/* Sprite Central */}
+      <div className="flex-1 flex items-center justify-center min-h-[80px]">
+        {loading ? (
+          <Loader2 className="w-12 h-12 text-gray-600 animate-spin" />
+        ) : (
+          <img src={sprite} alt={pokemon.name} className="w-20 h-20 object-contain rendering-pixelated drop-shadow-xl transition-transform hover:scale-110" />
+        )}
+      </div>
       
-      <div className="text-center w-full mt-auto flex flex-col items-center">
-        <p className="text-[11px] sm:text-xs font-black text-white truncate capitalize mb-0.5">
-          {pokemon.name.replace(/-/g, " ")}{activeForm !== "base" ? ` ${activeForm}` : ""}
-        </p>
-
-        <div className="flex justify-center gap-1 mb-1.5 mt-0.5 min-h-[20px]">
-          {renderTypeIcons(currentTypes)}
+      {/* Base de Dados e Status */}
+      <div className="text-center w-full mt-auto flex flex-col items-center gap-1.5">
+        
+        {/* Nome do Pokémon e Tipagem */}
+        <div className="flex flex-col items-center gap-1 w-full bg-gray-900 border-2 border-gray-950 rounded-xl p-1 shadow-inner">
+          <p className="text-xs font-black text-white truncate uppercase tracking-wider w-full px-1">
+            {pokemon.name.replace(/-/g, " ")}{activeForm !== "base" ? ` ${activeForm}` : ""}
+          </p>
+          <div className="flex justify-center gap-1.5">
+            {renderTypeIcons(currentTypes)}
+          </div>
         </div>
 
-        <div className="h-[14px] flex items-center justify-center mb-1.5 w-full">
+        {/* Habilidade */}
+        <div className="w-full flex items-center justify-center">
           {localAbility?.name ? (
             <span 
-              className="text-[7px] sm:text-[8px] bg-blue-900/30 text-blue-300 border border-blue-700/50 px-1.5 py-0.5 rounded capitalize tracking-wide truncate max-w-full font-bold cursor-help"
+              className="text-[9px] font-black uppercase tracking-wider bg-gray-950 text-[#00E5FF] border-2 border-gray-800 px-2 py-1 rounded-lg truncate w-full shadow-inner cursor-help"
               title={localAbility.effect_short || "Descrição Indisponível"}
             >
               {localAbility.name}
             </span>
           ) : (
-            <span className="text-[7px] sm:text-[8px] text-gray-600 border border-transparent px-1.5 py-0.5">
+            <span className="text-[9px] font-black uppercase tracking-wider text-gray-600 bg-gray-950 border-2 border-gray-900 px-2 py-1 rounded-lg w-full">
               {loading ? "Buscando..." : "Sem Habilidade"}
             </span>
           )}
         </div>
 
-        <div className="grid grid-cols-3 gap-x-1 gap-y-0.5 text-[7px] sm:text-[8px] bg-gray-950/50 p-1 sm:p-1.5 rounded-lg border border-gray-700/50 w-full">
+        {/* Stats Grid */}
+        <div className="grid grid-cols-3 gap-x-1 gap-y-1 text-[8px] bg-gray-950 p-1.5 rounded-xl border-2 border-gray-900 w-full shadow-inner">
           {renderStat("HP", "hp", stats.hp)}
           {renderStat("Atk", "atk", stats.atk)}
           {renderStat("Def", "def", stats.def)}
@@ -267,16 +284,25 @@ export default function TeamSlot({ pokemon, onEdit, onRemove, onUpdate }: TeamSl
           {renderStat("Spe", "spe", stats.spe)}
         </div>
         
-        <div className="flex justify-between items-center w-full mt-2 pt-2 border-t border-gray-700/50 px-1">
-          <button onClick={onEdit} className="text-gray-400 hover:text-blue-400 flex items-center gap-1 text-[10px] font-bold bg-gray-900 hover:bg-gray-800 px-2 py-1 rounded transition-colors shadow-sm">
+        {/* Botões de Ação Inferiores */}
+        <div className="flex justify-between items-center w-full mt-1 gap-2">
+          <button 
+            onClick={onEdit} 
+            className="flex-1 flex items-center justify-center gap-1.5 text-[10px] font-black uppercase tracking-wider bg-blue-600 text-white border-2 border-gray-950 hover:bg-blue-500 py-1.5 rounded-xl transition-all shadow-neo active:translate-y-0.5 active:shadow-none"
+          >
             <PenLine size={12} /> Editar
           </button>
-          <div className="flex items-center gap-2">
-            <p className="text-[8px] sm:text-[9px] font-bold text-gray-400 capitalize bg-gray-900 px-1.5 py-0.5 rounded border border-gray-800">{nature}</p>
-            <button onClick={onRemove} className="text-gray-500 hover:text-red-400 transition-colors p-1 bg-gray-900 hover:bg-red-500/20 rounded shadow-sm">
-              <Trash2 size={12} />
-            </button>
-          </div>
+          
+          <p className="text-[9px] font-black text-gray-400 capitalize bg-gray-900 px-2 py-1.5 rounded-xl border-2 border-gray-950 shadow-inner flex items-center justify-center flex-1">
+            {nature}
+          </p>
+          
+          <button 
+            onClick={onRemove} 
+            className="text-white hover:text-red-100 flex items-center justify-center p-1.5 bg-red-600 border-2 border-gray-950 hover:bg-red-500 rounded-xl transition-all shadow-neo active:translate-y-0.5 active:shadow-none"
+          >
+            <Trash2 size={14} />
+          </button>
         </div>
       </div>
     </div>

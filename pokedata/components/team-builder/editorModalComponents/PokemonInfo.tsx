@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useEffect } from "react";
-import { ArrowUp, ArrowDown, Loader2, Sparkles, Zap } from "lucide-react";
+import { ArrowUp, ArrowDown, Loader2, Sparkles, Zap, ShieldAlert, Cpu } from "lucide-react";
 
 const NATURES = [
   { name: "Hardy", plus: "none", minus: "none" }, { name: "Docile", plus: "none", minus: "none" },
@@ -80,8 +80,6 @@ export default function PokemonInfo({
 
           setAbilitiesList(abilitiesWithDetails);
 
-          // CORREÇÃO CRUCIAL: Só muda a habilidade se não houver NENHUMA selecionada
-          // ou se a forma mudou (ex: mega evolução) e a habilidade antiga não existe mais na lista
           if (setSelectedAbility) {
             if (!selectedAbility) {
               setSelectedAbility(abilitiesWithDetails[0]);
@@ -92,7 +90,7 @@ export default function PokemonInfo({
               } else {
                  const fullAbility = abilitiesWithDetails.find(ab => ab.name.toLowerCase() === selectedAbility.name?.toLowerCase());
                  if (fullAbility && !selectedAbility.description) {
-                     setSelectedAbility(fullAbility); // Apenas preenche a descrição faltante
+                     setSelectedAbility(fullAbility); 
                  }
               }
             }
@@ -112,62 +110,86 @@ export default function PokemonInfo({
   const sprite = dynamicSprite || (isShiny ? (pokemon.sprite_shiny || pokemon.sprite_default) : pokemon.sprite_default);
 
   return (
-    <div className="flex flex-col items-center gap-4 p-4 bg-gray-950 rounded-xl border border-gray-800 w-full animate-fade-in">
+    <div className="flex flex-col items-center gap-5 p-5 sm:p-6 bg-gray-800 rounded-3xl border-4 border-gray-950 w-full shadow-neo animate-fade-in">
       
-      <div className="w-full h-40 sm:h-44 flex items-center justify-center bg-gray-900 rounded-lg border border-gray-800 relative shadow-inner overflow-hidden">
-        {activeForm === "mega" && <img src="https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png" className="absolute top-3 left-3 w-6 h-6 opacity-80 drop-shadow-lg" alt="Mega" />}
+      {/* PAINEL DO SPRITE */}
+      <div className="w-full h-44 sm:h-52 flex items-center justify-center bg-gray-300 rounded-2xl border-4 border-gray-950 relative shadow-inner overflow-hidden">
+        {/* Marca d'água de grade no fundo */}
+        <div className="absolute inset-0 bg-[linear-gradient(rgba(0,0,0,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(0,0,0,0.05)_1px,transparent_1px)] bg-[size:16px_16px] pointer-events-none" />
+        
+        {activeForm === "mega" && (
+          <div className="absolute top-3 left-3 bg-gray-950 rounded-full p-1 border-2 border-purple-500 shadow-sm z-10">
+             <img src="https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png" className="w-5 h-5 rendering-pixelated" alt="Mega" />
+          </div>
+        )}
+        
         {loadingSprite ? (
-          <Loader2 className="w-10 h-10 text-gray-500 animate-spin" />
+          <Loader2 className="w-12 h-12 text-gray-500 animate-spin" />
         ) : (
-          <img src={sprite} alt={pokemon.name} className="w-32 h-32 sm:w-36 sm:h-36 object-contain rendering-pixelated drop-shadow-2xl animate-fade-in transition-transform hover:scale-105" />
+          <img src={sprite} alt={pokemon.name} className="w-36 h-36 sm:w-44 sm:h-44 object-contain rendering-pixelated drop-shadow-2xl animate-fade-in transition-transform hover:scale-110 relative z-10" />
         )}
       </div>
 
-      <div className="flex gap-2 w-full">
-        <button onClick={toggleShiny} className={`flex-1 py-2 rounded-lg border font-bold text-[11px] uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 ${isShiny ? "bg-yellow-900/40 border-yellow-500 text-yellow-400 shadow-[0_0_10px_rgba(234,179,8,0.2)]" : "bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700"}`}>
-          <Sparkles size={14} className={isShiny ? "text-yellow-400" : "text-gray-500"} fill={isShiny ? "currentColor" : "none"} /> Shiny
+      {/* BOTÕES DE FORMA (SHINY / MEGA) */}
+      <div className="flex gap-3 w-full">
+        <button 
+          onClick={toggleShiny} 
+          className={`flex-1 py-3 rounded-xl border-4 border-gray-950 font-black text-[11px] uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-neo active:translate-y-1 active:shadow-none ${isShiny ? "bg-poke-yellow text-gray-950" : "bg-gray-400 text-gray-700 hover:bg-gray-300"}`}
+        >
+          <Sparkles size={16} className={isShiny ? "text-gray-950" : "text-gray-500"} fill={isShiny ? "currentColor" : "none"} /> Shiny
         </button>
+        
         {pokemon.has_mega && (
-          <button onClick={() => setActiveForm(activeForm === "mega" ? "base" : "mega")} className={`flex-1 py-2 rounded-lg border font-bold text-[11px] uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 ${activeForm === "mega" ? "bg-cyan-900/40 border-cyan-500 text-cyan-400 shadow-[0_0_10px_rgba(6,182,212,0.2)]" : "bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700"}`}>
-            <img src="https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png" className={`w-3.5 h-3.5 ${activeForm !== "mega" && "grayscale opacity-60"}`} alt="M" /> MEGA
+          <button 
+            onClick={() => setActiveForm(activeForm === "mega" ? "base" : "mega")} 
+            className={`flex-1 py-3 rounded-xl border-4 border-gray-950 font-black text-[11px] uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-neo active:translate-y-1 active:shadow-none ${activeForm === "mega" ? "bg-purple-600 text-white" : "bg-gray-400 text-gray-700 hover:bg-gray-300"}`}
+          >
+            <img src="https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png" className={`w-4 h-4 rendering-pixelated ${activeForm !== "mega" && "grayscale opacity-60"}`} alt="M" /> MEGA
           </button>
         )}
       </div>
 
-      <div className="w-full bg-gray-900 border border-gray-700 rounded-lg p-3 relative">
-        <label className="text-[10px] text-gray-500 font-bold uppercase mb-1.5 flex items-center gap-1">
-          <Zap size={12} className="text-blue-400" /> Habilidade
+      {/* SELETOR DE HABILIDADE */}
+      <div className="w-full bg-gray-200 border-4 border-gray-950 rounded-2xl p-4 relative shadow-neo">
+        <label className="text-[11px] text-gray-950 font-black uppercase tracking-widest mb-2 flex items-center gap-1.5">
+          <Zap size={14} className="text-poke-red" /> Habilidade
         </label>
         
         {loadingSprite ? (
-          <div className="h-16 flex items-center justify-center"><Loader2 className="w-5 h-5 text-gray-600 animate-spin" /></div>
+          <div className="h-14 flex items-center justify-center bg-gray-900 border-4 border-gray-950 rounded-xl shadow-inner"><Loader2 className="w-6 h-6 text-[#00E5FF] animate-spin" /></div>
         ) : (
           <>
-            <select 
-              value={selectedAbility?.name?.toLowerCase() || ""} 
-              onChange={(e) => {
-                const selected = abilitiesList.find(a => a.name.toLowerCase() === e.target.value.toLowerCase());
-                if (selected) setSelectedAbility(selected);
-              }} 
-              className="w-full bg-gray-950 border border-gray-800 rounded-md p-2 text-white text-xs font-bold outline-none focus:border-blue-500 transition-colors appearance-none cursor-pointer capitalize mb-2 shadow-inner"
-            >
-              {abilitiesList.map((a, idx) => (
-                <option key={idx} value={a.name.toLowerCase()}>
-                  {a.name} {a.is_hidden ? "(Hidden)" : ""}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <select 
+                value={selectedAbility?.name?.toLowerCase() || ""} 
+                onChange={(e) => {
+                  const selected = abilitiesList.find(a => a.name.toLowerCase() === e.target.value.toLowerCase());
+                  if (selected) setSelectedAbility(selected);
+                }} 
+                className="w-full bg-gray-900 border-4 border-gray-950 rounded-xl p-3.5 text-[#00E5FF] text-xs font-black uppercase tracking-wider outline-none focus:border-[#00E5FF] transition-colors appearance-none cursor-pointer shadow-inner"
+              >
+                {abilitiesList.map((a, idx) => (
+                  <option key={idx} value={a.name.toLowerCase()}>
+                    {a.name} {a.is_hidden ? "(Oculta)" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
             
             {selectedAbility && (
-              <div className="bg-gray-950/50 p-2 rounded border border-gray-800/50">
-                <div className="flex items-center gap-2 mb-1">
-                  {selectedAbility.is_hidden && (
-                    <span className="text-[8px] uppercase tracking-wider bg-purple-900/50 text-purple-300 border border-purple-700/50 px-1.5 py-0.5 rounded font-black">
-                      Hidden Ability
+              <div className="bg-gray-950 p-3.5 rounded-xl border-4 border-gray-800 shadow-inner mt-3">
+                <div className="flex items-center gap-2 mb-2">
+                  {selectedAbility.is_hidden ? (
+                    <span className="text-[9px] uppercase tracking-widest bg-purple-600 text-white border-2 border-gray-950 px-2 py-0.5 rounded font-black shadow-sm flex items-center gap-1">
+                      <ShieldAlert size={10} /> Hidden Ability
+                    </span>
+                  ) : (
+                    <span className="text-[9px] uppercase tracking-widest bg-blue-600 text-white border-2 border-gray-950 px-2 py-0.5 rounded font-black shadow-sm flex items-center gap-1">
+                      <Cpu size={10} /> Base Ability
                     </span>
                   )}
                 </div>
-                <p className="text-[10px] text-gray-400 leading-snug italic">
+                <p className="text-[11px] text-gray-300 leading-relaxed font-bold italic">
                   "{selectedAbility.description}"
                 </p>
               </div>
@@ -176,31 +198,49 @@ export default function PokemonInfo({
         )}
       </div>
 
-      <div className="flex w-full gap-2">
-        <div className="flex flex-col w-1/4">
-          <label className="text-[10px] text-gray-500 font-bold uppercase mb-1 text-center">Level</label>
-          <input type="number" min="1" max="100" value={level} onChange={(e) => setLevel(Number(e.target.value) || 1)} className="bg-gray-900 border border-gray-700 rounded-lg p-2 text-white text-xs text-center font-mono outline-none focus:border-blue-500 transition-colors shadow-inner" />
+      {/* LEVEL E NATURE */}
+      <div className="flex w-full gap-3">
+        <div className="flex flex-col w-1/3">
+          <label className="text-[11px] text-gray-400 font-black uppercase tracking-widest mb-1.5 ml-1">Level</label>
+          <input 
+            type="number" 
+            min="1" 
+            max="100" 
+            value={level} 
+            onChange={(e) => setLevel(Number(e.target.value) || 1)} 
+            className="bg-gray-900 border-4 border-gray-950 rounded-xl p-3 text-white text-base text-center font-pixel outline-none focus:border-[#00E5FF] transition-colors shadow-inner w-full" 
+          />
         </div>
-        <div className="flex flex-col w-3/4">
-          <label className="text-[10px] text-gray-500 font-bold uppercase mb-1 flex justify-between px-1"><span>Nature</span></label>
-          <select value={typeof nature === 'object' ? nature.name : nature} onChange={(e) => { const selected = NATURES.find(n => n.name === e.target.value); if (selected) setNature(selected); }} className="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-white text-[11px] font-bold outline-none focus:border-blue-500 transition-colors appearance-none cursor-pointer shadow-inner">
-            {NATURES.map(n => <option key={n.name} value={n.name}>{n.name} {n.plus !== 'none' ? `(+${n.plus.toUpperCase()}, -${n.minus.toUpperCase()})` : '(Neutro)'}</option>)}
+        <div className="flex flex-col w-2/3">
+          <label className="text-[11px] text-gray-400 font-black uppercase tracking-widest mb-1.5 ml-1">Nature</label>
+          <select 
+            value={typeof nature === 'object' ? nature.name : nature} 
+            onChange={(e) => { const selected = NATURES.find(n => n.name === e.target.value); if (selected) setNature(selected); }} 
+            className="w-full bg-gray-900 border-4 border-gray-950 rounded-xl p-3.5 text-white text-[11px] font-black uppercase tracking-wider outline-none focus:border-[#00E5FF] transition-colors appearance-none cursor-pointer shadow-inner"
+          >
+            {NATURES.map(n => (
+              <option key={n.name} value={n.name}>
+                {n.name} {n.plus !== 'none' ? `(+${n.plus.toUpperCase()} -${n.minus.toUpperCase()})` : '(Neutro)'}
+              </option>
+            ))}
           </select>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 w-full text-xs mt-1 border-t border-gray-800 pt-4">
+      {/* STATS GRID */}
+      <div className="grid grid-cols-2 gap-3 w-full mt-2">
         {['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map(stat => {
           const isBuffed = nature.plus === stat;
           const isNerfed = nature.minus === stat;
-          const textColor = isBuffed ? "text-green-400" : isNerfed ? "text-red-400" : "text-white";
+          const textColor = isBuffed ? "text-[#00E5FF]" : isNerfed ? "text-poke-red" : "text-white";
+          
           return (
-            <div key={stat} className="bg-gray-900 px-3 py-2 rounded-lg flex justify-between items-center border border-gray-800/50 hover:border-gray-700 transition-colors shadow-sm">
-              <span className="uppercase text-gray-500 font-bold text-[10px]">{stat}</span>
-              <span className={`font-mono font-bold flex items-center gap-1 text-[13px] ${textColor}`}>
+            <div key={stat} className="bg-gray-900 px-4 py-3 border-4 border-gray-950 rounded-2xl flex justify-between items-center shadow-neo">
+              <span className="uppercase text-gray-500 font-black text-[10px] tracking-widest">{stat}</span>
+              <span className={`font-pixel text-sm flex items-center gap-1.5 ${textColor}`}>
                 {calculateStat(stat)} 
-                {isBuffed && <ArrowUp size={12} className="text-green-400" />} 
-                {isNerfed && <ArrowDown size={12} className="text-red-400" />}
+                {isBuffed && <ArrowUp size={14} className="text-[#00E5FF]" strokeWidth={4} />} 
+                {isNerfed && <ArrowDown size={14} className="text-poke-red" strokeWidth={4} />}
               </span>
             </div>
           );

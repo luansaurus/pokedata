@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import Header from "../../components/Header";
 import { supabase } from "../../lib/supabase";
 import { Gamepad2, Dices, Save, Swords, PenLine, Plus, Trash2, ArrowLeft, Loader2, AlertTriangle, CheckCircle2, Sparkles, Palette, AlignLeft, ChevronDown } from "lucide-react";
@@ -48,7 +48,6 @@ export default function TeamBuilderPage() {
   const [isFormatLoaded, setIsFormatLoaded] = useState(false);
   const [teamMembers, setTeamMembers] = useState<any[]>([null, null, null, null, null, null]);
 
-  // Estados dos Menus Customizados
   const [isThemeDropdownOpen, setIsThemeDropdownOpen] = useState(false);
   const [isFormatDropdownOpen, setIsFormatDropdownOpen] = useState(false);
 
@@ -343,17 +342,16 @@ export default function TeamBuilderPage() {
   const selectedGameObj = dbGames.find(g => g.api_name === selectedFormat);
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white pb-10 relative">
+    <div className="min-h-screen bg-gray-900 text-white pb-10 relative font-sans">
       <Header />
       
       {notification && (
-        <div className={`fixed top-24 right-6 z-[100] px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 animate-fade-in ${notification.type === 'error' ? 'bg-red-500 text-white' : 'bg-green-500 text-white'}`}>
+        <div className={`fixed top-24 right-6 z-[100] px-6 py-4 rounded-2xl shadow-neo border-4 border-gray-950 flex items-center gap-3 animate-fade-in ${notification.type === 'error' ? 'bg-red-500 text-white' : 'bg-[#00E5FF] text-gray-950'}`}>
           {notification.type === 'error' ? <AlertTriangle size={20} /> : <CheckCircle2 size={20} />}
-          <span className="font-bold">{notification.message}</span>
+          <span className="font-black uppercase tracking-wider text-sm">{notification.message}</span>
         </div>
       )}
 
-      {/* Camada invisível para fechar os dropdowns ao clicar fora */}
       {(isThemeDropdownOpen || isFormatDropdownOpen) && (
         <div 
           className="fixed inset-0 z-30" 
@@ -362,47 +360,49 @@ export default function TeamBuilderPage() {
       )}
 
       {teamToDelete && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-gray-900 border border-red-500/50 p-8 rounded-3xl max-w-sm w-full text-center shadow-2xl">
-            <div className="bg-red-500/20 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
-              <Trash2 className="w-10 h-10 text-red-500" />
+        <div className="fixed inset-0 z-50 bg-gray-950/80 flex items-center justify-center p-4 animate-fade-in backdrop-blur-sm">
+          <div className="bg-gray-800 border-4 border-gray-950 p-8 rounded-3xl max-w-sm w-full text-center shadow-neo">
+            <div className="bg-red-500 border-4 border-gray-950 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner">
+              <Trash2 className="w-10 h-10 text-white" />
             </div>
-            <h3 className="text-2xl font-bold text-white mb-2">Excluir Time?</h3>
-            <p className="text-gray-400 text-sm mb-8">Essa ação não pode ser desfeita.</p>
+            <h3 className="text-2xl font-black uppercase tracking-widest text-white mb-2">Excluir Time?</h3>
+            <p className="text-gray-400 text-sm mb-8 font-bold">Essa ação não pode ser desfeita.</p>
             <div className="flex gap-3">
-              <button onClick={() => setTeamToDelete(null)} className="flex-1 py-3 bg-gray-800 text-white font-bold rounded-xl hover:bg-gray-700 transition-colors">Cancelar</button>
-              <button onClick={confirmDeleteTeam} className="flex-1 py-3 bg-red-600 text-white font-bold rounded-xl hover:bg-red-500 transition-colors shadow-lg">Sim, Excluir</button>
+              <button onClick={() => setTeamToDelete(null)} className="flex-1 py-3 bg-gray-700 border-4 border-gray-950 text-white font-black uppercase tracking-wider rounded-xl hover:bg-gray-600 transition-all shadow-neo active:translate-y-1 active:shadow-none">Cancelar</button>
+              <button onClick={confirmDeleteTeam} className="flex-1 py-3 bg-red-600 border-4 border-gray-950 text-white font-black uppercase tracking-wider rounded-xl hover:bg-red-500 transition-all shadow-neo active:translate-y-1 active:shadow-none">Excluir</button>
             </div>
           </div>
         </div>
       )}
 
-      <main className="max-w-7xl mx-auto px-6 py-8 animate-fade-in">
+      <main className="max-w-7xl mx-auto px-4 py-8 animate-fade-in">
         {viewMode === "dashboard" ? (
-          <>
-            <div className="flex justify-between items-end border-b border-gray-800 pb-6 mb-8">
+          <div className="space-y-8">
+            <div className="bg-gray-800 border-4 border-gray-950 p-6 rounded-3xl shadow-neo flex flex-col md:flex-row justify-between items-center gap-4">
               <div>
-                <h1 className="text-3xl font-bold mb-2 flex items-center gap-3"><Swords className="text-blue-500" size={32} /> Meus Times</h1>
-                <p className="text-gray-400">Gerencie suas equipes para diferentes formatos.</p>
+                <h1 className="text-3xl font-black uppercase tracking-widest text-white flex items-center gap-3">
+                  <Swords className="text-[#00E5FF]" size={32} /> Meus Times
+                </h1>
+                <p className="text-gray-400 font-bold text-sm">Gerencie suas estratégias competitivas.</p>
               </div>
-              <button onClick={handleCreateNewTeam} className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-3 rounded-xl font-bold transition-colors shadow-lg flex items-center gap-2">
-                <Plus size={20} /> Criar Novo Time
+              <button onClick={handleCreateNewTeam} className="bg-blue-600 hover:bg-blue-500 border-4 border-gray-950 text-white px-6 py-3 rounded-xl font-black uppercase tracking-wider transition-all shadow-neo active:translate-y-1 active:shadow-none flex items-center gap-2 w-full md:w-auto justify-center">
+                <Plus size={20} /> Criar Novo
               </button>
             </div>
 
             {loadingTeams ? (
-              <div className="flex justify-center py-20"><Loader2 className="animate-spin text-blue-500 w-10 h-10" /></div>
+              <div className="flex justify-center py-20"><Loader2 className="animate-spin text-[#00E5FF] w-12 h-12" /></div>
             ) : userTeams.length === 0 ? (
-              <div className="text-center py-20 bg-gray-800/30 rounded-3xl border border-dashed border-gray-700">
+              <div className="text-center py-20 bg-gray-800 border-4 border-gray-950 border-dashed rounded-3xl shadow-neo">
                 <Swords className="w-16 h-16 text-gray-600 mx-auto mb-4 opacity-50" />
-                <h2 className="text-xl font-bold text-gray-300">Nenhum time criado ainda.</h2>
+                <h2 className="text-xl font-black uppercase tracking-widest text-gray-400">Nenhum time criado.</h2>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                 {userTeams.map(team => (
                   <div 
                     key={team.id} 
-                    className="bg-gray-800 border-4 rounded-3xl p-5 shadow-lg transition-all group cursor-pointer hover:-translate-y-1 relative overflow-hidden" 
+                    className="bg-gray-800 border-4 rounded-3xl p-5 shadow-neo transition-transform hover:-translate-y-1 cursor-pointer group flex flex-col relative overflow-hidden" 
                     style={{ borderColor: TYPE_COLORS[team.theme_color || 'normal'] }} 
                     onClick={() => handleEditTeam(team)}
                   >
@@ -410,25 +410,37 @@ export default function TeamBuilderPage() {
                     
                     <div className="flex justify-between items-start mb-4 relative z-10">
                       <div>
-                        <h3 className="font-bold text-lg text-white group-hover:text-blue-400 transition-colors">{team.name}</h3>
-                        <span className="text-xs font-mono bg-gray-950 px-2 py-1 rounded text-gray-300 mt-1 inline-block capitalize border border-gray-700">{team.format ? team.format.replace(/-/g, " ") : "Formato Livre"}</span>
+                        <h3 className="font-black text-xl text-white uppercase tracking-widest truncate max-w-[200px]">{team.name}</h3>
+                        <span className="text-[10px] font-black uppercase tracking-widest bg-gray-950 px-2 py-1 rounded-lg text-[#00E5FF] mt-1 inline-block border-2 border-gray-800 shadow-inner">
+                          {team.format ? team.format.replace(/-/g, " ") : "Formato Livre"}
+                        </span>
                       </div>
-                      <button className="text-gray-500 hover:text-red-500 p-1.5 bg-gray-900 hover:bg-red-500/20 rounded-lg transition-colors border border-gray-700" onClick={(e) => { e.stopPropagation(); setTeamToDelete(team.id); }}>
+                      <button className="text-gray-500 hover:text-white p-2 bg-gray-950 border-2 border-gray-800 hover:bg-red-600 hover:border-gray-950 rounded-xl transition-all shadow-sm active:translate-y-0.5 active:shadow-none" onClick={(e) => { e.stopPropagation(); setTeamToDelete(team.id); }}>
                         <Trash2 size={16} />
                       </button>
                     </div>
                     
                     {team.description && (
-                       <p className="text-xs text-gray-400 mb-4 line-clamp-2 italic relative z-10 bg-gray-900/50 p-2 rounded-lg border border-gray-700/50">"{team.description}"</p>
+                      <p className="text-xs text-gray-400 mb-4 line-clamp-2 font-bold relative z-10 bg-gray-950/40 p-2 rounded-lg border border-gray-800">"{team.description}"</p>
                     )}
 
-                    <div className="bg-gray-900/80 rounded-xl p-3 grid grid-cols-6 gap-2 h-16 items-center relative z-10 border border-gray-700">
+                    <div className="bg-gray-950 rounded-2xl p-3 grid grid-cols-6 gap-1.5 h-16 items-center relative z-10 border-4 border-gray-900 shadow-inner mt-auto">
                       {[0, 1, 2, 3, 4, 5].map(i => {
                         const member = team.team_pokemon[i];
                         return (
-                          <div key={i} className="aspect-square bg-gray-800 rounded-lg flex items-center justify-center border border-gray-700/50 relative overflow-hidden">
-                            {member && <Sparkles size={10} className={`absolute top-1 right-1 z-10 ${member.is_shiny ? "text-yellow-400" : "text-gray-600 opacity-30"}`} fill={member.is_shiny ? "currentColor" : "none"} />}
-                            {member?.active_form === 'mega' && <img src="https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png" className="absolute top-1 left-1 w-3.5 h-3.5 opacity-90 drop-shadow-md z-10" alt="Mega" />}
+                          <div key={i} className="aspect-square bg-gray-800 rounded-lg flex items-center justify-center border-2 border-gray-700 relative overflow-hidden">
+                            {member && <Sparkles size={10} className={`absolute top-0.5 right-0.5 z-10 ${member.is_shiny ? "text-poke-yellow" : "text-gray-600 opacity-30"}`} fill={member.is_shiny ? "currentColor" : "none"} />}
+                            
+                            {member?.active_form === 'mega' && (
+                              <div className="absolute top-0.5 left-0.5 bg-gray-950 rounded-full p-px border border-purple-500 z-10 shadow-sm">
+                                <img src="https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png" className="w-2.5 h-2.5 rendering-pixelated" alt="Mega" />
+                              </div>
+                            )}
+                            {member?.active_form === 'gmax' && (
+                              <div className="absolute top-0.5 left-0.5 bg-gray-950 rounded-full p-px border border-red-500 z-10 shadow-sm">
+                                <img src="https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/f/e8ddc4da-23dd-4502-b65b-378c9cfe5efa/dffv4gc-26ecc0c6-34dd-49ec-a93a-7360dd5a95fc.png/v1/fill/w_1280,h_1280/gigantamax_icon_by_jormxdos_dffv4gc-fullview.png?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1cm46YXBwOjdlMGQxODg5ODIyNjQzNzNhNWYwZDQxNWVhMGQyNmUwIiwiaXNzIjoidXJuOmFwcDo3ZTBkMTg4OTgyMjY0MzczYTVmMGQ0MTVlYTBkMjZlMCIsIm9iaiI6W1t7ImhlaWdodCI6Ijw9MTI4MCIsInBhdGgiOiIvZi9lOGRkYzRkYS0yM2RkLTQ1MDItYjY1Yi0zNzhjOWNmZTVlZmEvZGZmdjRnYy0yNmVjYzBjNi0zNGRkLTQ5ZWMtYTkzYS03MzYwZGQ1YTk1ZmMucG5nIiwid2lkdGgiOiI8PTEyODAifV1dLCJhdWQiOlsidXJuOnNlcnZpY2U6aW1hZ2Uub3BlcmF0aW9ucyJdfQ.upz_uLqCRF7S-DJzDuL5PH6jled4GkiHebFWE0-fMSM" className="w-2.5 h-2.5 rendering-pixelated" alt="Gmax" />
+                              </div>
+                            )}
                             
                             {member?.pokemon?.sprite_default ? (
                               <img src={member.is_shiny ? (member.pokemon.sprite_shiny || member.pokemon.sprite_default) : member.pokemon.sprite_default} alt="Sprite" className="w-full h-full object-contain rendering-pixelated drop-shadow-md" />
@@ -441,67 +453,67 @@ export default function TeamBuilderPage() {
                 ))}
               </div>
             )}
-          </>
+          </div>
         ) : (
-          <>
-            <div className="flex flex-col lg:flex-row lg:items-start justify-between mb-8 gap-6 border-b border-gray-800 pb-6 bg-gray-800/30 p-6 rounded-3xl border shadow-lg">
+          <div className="space-y-8">
+            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6 border-4 border-gray-950 bg-gray-800 p-6 rounded-3xl shadow-neo">
               
-              <div className="flex-1 w-full flex flex-col gap-4">
-                <button onClick={() => setViewMode("dashboard")} className="text-gray-400 hover:text-white flex items-center gap-2 text-sm font-bold transition-colors w-max bg-gray-900 px-3 py-1.5 rounded-lg border border-gray-700">
+              <div className="flex-1 w-full flex flex-col gap-5">
+                <button onClick={() => setViewMode("dashboard")} className="text-gray-400 hover:text-white flex items-center gap-2 text-[11px] font-black uppercase tracking-widest transition-colors w-max bg-gray-950 border-2 border-gray-900 px-4 py-2 rounded-xl shadow-inner hover:bg-gray-900 active:translate-y-0.5">
                   <ArrowLeft size={16} /> Voltar aos Times
                 </button>
                 
-                <div className="flex flex-col gap-3 w-full max-w-2xl">
-                  <div className="flex items-center gap-3 bg-gray-900 border border-gray-700 rounded-xl px-4 py-2 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 transition-all shadow-inner">
+                <div className="flex flex-col gap-4 w-full max-w-2xl">
+                  <div className="flex items-center gap-3 bg-gray-900 border-4 border-gray-950 rounded-2xl px-4 py-3 focus-within:border-[#00E5FF] transition-all shadow-inner relative">
                     <PenLine size={20} className="text-gray-500 shrink-0" />
                     <input 
                       type="text" 
                       value={teamName} 
                       onChange={(e) => setTeamName(e.target.value)} 
-                      className="bg-transparent text-2xl sm:text-3xl font-black text-white w-full outline-none placeholder-gray-600" 
-                      placeholder="Digite o Nome do Time..." 
+                      className="bg-transparent text-xl md:text-2xl font-black uppercase tracking-wider text-white w-full outline-none placeholder-gray-600" 
+                      placeholder="NOME DO TIME..." 
                     />
                   </div>
                   
-                  <div className="flex items-start gap-3 bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 transition-all shadow-inner">
+                  <div className="flex items-start gap-3 bg-gray-900 border-4 border-gray-950 rounded-2xl px-4 py-3 focus-within:border-[#00E5FF] transition-all shadow-inner relative">
                     <AlignLeft size={20} className="text-gray-500 mt-0.5 shrink-0" />
                     <textarea 
                       value={teamDescription} 
                       onChange={(e) => setTeamDescription(e.target.value)} 
-                      className="bg-transparent text-sm text-gray-300 w-full outline-none placeholder-gray-600 resize-none h-16 custom-scrollbar leading-relaxed" 
-                      placeholder="Adicione anotações, estratégias ou detalhes do time... (Opcional)" 
+                      className="bg-transparent text-sm font-bold text-gray-300 w-full outline-none placeholder-gray-600 resize-none h-16 custom-scrollbar leading-relaxed" 
+                      placeholder="Anotações, estratégias ou detalhes..." 
                     />
                   </div>
                 </div>
               </div>
               
-              <div className="flex flex-col items-start lg:items-end gap-3 w-full lg:w-auto shrink-0 mt-4 lg:mt-12">
+              <div className="flex flex-col items-start lg:items-end gap-4 w-full lg:w-auto shrink-0 mt-4 lg:mt-12">
                 <div className="flex flex-wrap items-center gap-3 w-full justify-start lg:justify-end">
                   
                   {/* DROPDOWN CUSTOMIZADO: TEMA/COR */}
                   <div className="relative z-40">
                     <button 
                       onClick={() => { setIsThemeDropdownOpen(!isThemeDropdownOpen); setIsFormatDropdownOpen(false); }}
-                      className="flex items-center bg-gray-900 border border-gray-700 hover:border-gray-500 rounded-xl px-4 py-2.5 shadow-inner transition-all w-40 justify-between"
+                      className="flex items-center bg-gray-900 border-4 border-gray-950 rounded-2xl px-4 py-3 shadow-neo transition-all active:translate-y-1 active:shadow-none w-44 justify-between"
                     >
                       <div className="flex items-center gap-2">
                         <Palette size={16} className="text-gray-500" />
-                        <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: TYPE_COLORS[themeColor] }} />
-                        <span className="text-sm font-bold text-white capitalize">{themeColor}</span>
+                        <div className="w-3.5 h-3.5 rounded-full border-2 border-gray-950 shadow-inner" style={{ backgroundColor: TYPE_COLORS[themeColor] }} />
+                        <span className="text-[11px] font-black uppercase tracking-widest text-white">{themeColor}</span>
                       </div>
                       <ChevronDown size={14} className="text-gray-500" />
                     </button>
 
                     {isThemeDropdownOpen && (
-                      <div className="absolute top-full left-0 mt-2 w-64 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl p-2 grid grid-cols-2 gap-1 animate-fade-in origin-top-left">
+                      <div className="absolute top-full left-0 mt-2 w-64 bg-gray-900 border-4 border-gray-950 rounded-2xl shadow-neo p-2 grid grid-cols-2 gap-1 animate-fade-in origin-top-left">
                         {Object.keys(TYPE_COLORS).map(type => (
                           <button 
                             key={type} 
                             onClick={() => { setThemeColor(type); setIsThemeDropdownOpen(false); }}
-                            className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${themeColor === type ? "bg-gray-800 ring-1 ring-gray-600" : "hover:bg-gray-800"}`}
+                            className={`flex items-center gap-2 px-3 py-2 rounded-xl transition-colors border-2 ${themeColor === type ? "bg-gray-800 border-gray-700" : "border-transparent hover:bg-gray-800"}`}
                           >
-                            <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: TYPE_COLORS[type] }} />
-                            <span className="text-xs font-bold text-gray-300 capitalize">{type}</span>
+                            <div className="w-3.5 h-3.5 rounded-full border border-gray-950 shadow-inner" style={{ backgroundColor: TYPE_COLORS[type] }} />
+                            <span className="text-[10px] font-black uppercase tracking-widest text-gray-300">{type}</span>
                           </button>
                         ))}
                       </div>
@@ -513,23 +525,23 @@ export default function TeamBuilderPage() {
                     <div className="relative z-40">
                       <button 
                         onClick={() => { setIsFormatDropdownOpen(!isFormatDropdownOpen); setIsThemeDropdownOpen(false); }}
-                        className="flex items-center bg-blue-900/20 hover:bg-blue-900/40 border border-blue-500/30 hover:border-blue-500/50 rounded-xl px-4 py-2.5 shadow-inner transition-all gap-3"
+                        className="flex items-center bg-gray-900 border-4 border-gray-950 rounded-2xl px-4 py-3 shadow-neo transition-all active:translate-y-1 active:shadow-none gap-3"
                       >
-                        <Gamepad2 size={18} className="text-blue-400" />
-                        <span className="text-sm font-bold text-blue-300 truncate max-w-[150px]">
-                          {selectedGameObj?.title || "Selecionar Formato"}
+                        <Gamepad2 size={18} className="text-[#00E5FF]" />
+                        <span className="text-[11px] font-black uppercase tracking-widest text-white truncate max-w-[150px]">
+                          {selectedGameObj?.title || "FORMATO"}
                         </span>
-                        <ChevronDown size={14} className="text-blue-400/50" />
+                        <ChevronDown size={14} className="text-gray-500" />
                       </button>
 
                       {isFormatDropdownOpen && (
-                        <div className="absolute top-full right-0 mt-2 w-72 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl p-2 max-h-72 overflow-y-auto custom-scrollbar animate-fade-in origin-top-right">
-                          <div className="text-xs font-bold text-gray-500 px-3 py-2 uppercase tracking-wider">Formatos e Jogos</div>
+                        <div className="absolute top-full right-0 mt-2 w-72 bg-gray-900 border-4 border-gray-950 rounded-2xl shadow-neo p-2 max-h-72 overflow-y-auto custom-scrollbar animate-fade-in origin-top-right">
+                          <div className="text-[10px] font-black text-gray-500 px-3 py-2 uppercase tracking-widest border-b-2 border-gray-800 mb-2">Formatos</div>
                           {dbGames.map(game => (
                             <button 
                               key={game.api_name} 
                               onClick={() => { handleFormatChange(game.api_name); setIsFormatDropdownOpen(false); }}
-                              className={`w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors mb-1 ${selectedFormat === game.api_name ? "bg-blue-600 text-white font-bold" : "text-gray-300 hover:bg-gray-800"}`}
+                              className={`w-full text-left px-3 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-colors mb-1 ${selectedFormat === game.api_name ? "bg-[#00E5FF] text-gray-950 shadow-inner" : "text-gray-300 hover:bg-gray-800"}`}
                             >
                               {game.title}
                             </button>
@@ -539,31 +551,30 @@ export default function TeamBuilderPage() {
                     </div>
                   )}
 
-                  {/* Botão Salvar Principal */}
-                  <button onClick={handleSaveTeam} className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2.5 rounded-xl font-black transition-colors shadow-[0_0_15px_rgba(37,99,235,0.3)] hover:shadow-[0_0_20px_rgba(37,99,235,0.5)] flex items-center gap-2 w-full lg:w-auto justify-center">
+                  <button onClick={handleSaveTeam} className="bg-blue-600 hover:bg-blue-500 border-4 border-gray-950 text-white px-6 py-3 rounded-2xl font-black uppercase tracking-wider transition-all shadow-neo active:translate-y-1 active:shadow-none flex items-center gap-2 w-full lg:w-auto justify-center">
                     <Save size={18} /> Salvar Time
                   </button>
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              <div className="lg:col-span-2 space-y-4">
-                <div className="flex justify-between items-center bg-gray-800 p-4 rounded-xl border border-gray-700 shadow-md">
-                  <h2 className="font-bold text-lg flex items-center gap-2">
-                    Membros da Equipe <span className="text-xs bg-gray-700 text-gray-300 px-2 py-0.5 rounded-full">{teamMembers.filter(m => m !== null).length} / 6</span>
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+              <div className="xl:col-span-2 space-y-4">
+                <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-gray-800 p-5 rounded-3xl border-4 border-gray-950 shadow-neo">
+                  <h2 className="font-black text-xl uppercase tracking-widest flex items-center gap-2 text-white">
+                    Equipe <span className="text-[11px] bg-gray-950 border-2 border-gray-900 text-[#00E5FF] px-2 py-1 rounded-lg shadow-inner">{teamMembers.filter(m => m !== null).length} / 6</span>
                   </h2>
-                  <button onClick={() => setIsRandomizerOpen(true)} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg font-bold transition-colors text-sm shadow-lg">
-                    <Dices size={16} /> Randomizar
+                  <button onClick={() => setIsRandomizerOpen(true)} className="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 border-4 border-gray-950 text-white px-5 py-2.5 rounded-xl font-black uppercase tracking-wider transition-all shadow-neo active:translate-y-1 active:shadow-none text-sm w-full sm:w-auto">
+                    <Dices size={18} /> Randomizar
                   </button>
                 </div>
 
-                <div className="grid grid-cols-3 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" style={{ willChange: 'transform' }}>
                   {teamMembers.map((member, index) => (
                     <div 
                       key={index} 
-                      className={`relative min-h-[160px] border-2 rounded-2xl flex flex-col items-center justify-center transition-all group shadow-sm overflow-hidden ${
-                        member ? "border-gray-700 bg-gray-800" : "border-dashed border-gray-700 bg-gray-900/40 text-gray-500 hover:text-white hover:border-gray-500 hover:bg-gray-800/50 cursor-pointer"
+                      className={`relative min-h-[220px] border-4 rounded-3xl flex flex-col items-center justify-center transition-all group shadow-neo overflow-hidden ${
+                        member ? "border-gray-950 bg-gray-800" : "border-dashed border-gray-800 bg-gray-900 text-gray-600 hover:text-white hover:border-gray-500 hover:bg-gray-800 cursor-pointer hover:-translate-y-1 hover:shadow-none"
                       }`}
                     >
                       {member ? (
@@ -590,8 +601,10 @@ export default function TeamBuilderPage() {
                         />
                       ) : (
                         <div className="w-full h-full flex flex-col items-center justify-center" onClick={() => handleSlotClick(index)}>
-                          <Plus size={32} className="mb-2 group-hover:scale-125 transition-transform" />
-                          <span className="font-bold text-sm tracking-wider uppercase">Adicionar</span>
+                          <div className="bg-gray-800 p-4 rounded-full mb-3 group-hover:bg-blue-600 group-hover:text-white transition-colors border-2 border-transparent group-hover:border-gray-950">
+                            <Plus size={32} />
+                          </div>
+                          <span className="font-black text-[11px] tracking-widest uppercase">Adicionar Slot</span>
                         </div>
                       )}
                     </div>
@@ -650,7 +663,7 @@ export default function TeamBuilderPage() {
             {isRandomizerOpen && (
               <TeamRandomizerModal selectedFormat={selectedFormat} currentTeam={teamMembers} onClose={() => setIsRandomizerOpen(false)} onApply={(newTeam:any) => { setTeamMembers(newTeam); setIsRandomizerOpen(false); }} />
             )}
-          </>
+          </div>
         )}
       </main>
     </div>

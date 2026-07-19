@@ -1,6 +1,7 @@
 "use client";
+
 import { useState, useEffect } from "react";
-import { X, Dices, Loader2, AlertTriangle, Check } from "lucide-react";
+import { X, Dices, Loader2, AlertTriangle, Check, Zap, Filter } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 
 interface TeamRandomizerModalProps {
@@ -17,7 +18,7 @@ export default function TeamRandomizerModal({ selectedFormat, currentTeam, onClo
   const [filters, setFilters] = useState({
     type_id: null as number | null,
     includeLegendaries: false,
-    noDuplicateEvolutionLine: true, // Novo Filtro
+    noDuplicateEvolutionLine: true,
   });
 
   useEffect(() => {
@@ -29,7 +30,6 @@ export default function TeamRandomizerModal({ selectedFormat, currentTeam, onClo
   }, []);
 
   const handleRandomize = async () => {
-    // CORREÇÃO: Forçar a verificação de confirmação caso o time não esteja vazio
     const hasPokemon = currentTeam.some((m: any) => m !== null);
     if (hasPokemon && !confirmOverwrite) {
       setConfirmOverwrite(true);
@@ -67,9 +67,9 @@ export default function TeamRandomizerModal({ selectedFormat, currentTeam, onClo
         .in("pokedex_id", dexIds);
 
       if (filters.type_id) {
-         const { data: typeIds } = await supabase.from("pokemon_type").select("pokemon_id").eq("type_id", filters.type_id);
-         const pIds = typeIds?.map(t => t.pokemon_id) || [];
-         query = query.in("pokemon_id", pIds);
+          const { data: typeIds } = await supabase.from("pokemon_type").select("pokemon_id").eq("type_id", filters.type_id);
+          const pIds = typeIds?.map(t => t.pokemon_id) || [];
+          query = query.in("pokemon_id", pIds);
       }
 
       const { data: dexPokemon, error } = await query;
@@ -81,21 +81,16 @@ export default function TeamRandomizerModal({ selectedFormat, currentTeam, onClo
         filtered = filtered.filter((p) => !p.is_legendary && !p.is_mythical);
       }
 
-      // Lógica de Sorteio com Filtro de Linha Evolutiva
       let finalSelection: any[] = [];
-      let attempts = 0;
       const seenSpecies = new Set();
-
       const shuffled = filtered.sort(() => 0.5 - Math.random());
 
       for (const p of shuffled) {
-        const speciesId = p.base_species_id || p.id; // Se for NULL, ele é a própria espécie base
-
+        const speciesId = p.base_species_id || p.id;
         if (filters.noDuplicateEvolutionLine && seenSpecies.has(speciesId)) continue;
 
         finalSelection.push(p);
         seenSpecies.add(speciesId);
-
         if (finalSelection.length === 6) break;
       }
 
@@ -126,49 +121,65 @@ export default function TeamRandomizerModal({ selectedFormat, currentTeam, onClo
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-gray-900 border border-gray-700 w-full max-w-2xl rounded-3xl p-6 shadow-2xl">
+    <div className="fixed inset-0 z-50 bg-gray-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-gray-800 border-4 border-gray-950 w-full max-w-2xl rounded-3xl shadow-neo p-6 md:p-8 animate-fade-in">
+        
         {confirmOverwrite ? (
           <div className="text-center py-10 animate-fade-in">
-            <AlertTriangle size={48} className="text-yellow-500 mx-auto mb-4" />
-            <h3 className="text-white text-xl font-bold mb-2">Substituir time atual?</h3>
-            <p className="text-gray-400 mb-8">Todos os Pokémon do time atual serão removidos.</p>
+            <div className="bg-yellow-500 border-4 border-gray-950 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 shadow-neo">
+                <AlertTriangle size={40} className="text-gray-950" />
+            </div>
+            <h3 className="text-2xl font-black uppercase tracking-widest text-white mb-2">Substituir time atual?</h3>
+            <p className="text-gray-400 font-bold mb-8">Todos os Pokémon do time atual serão removidos permanentemente.</p>
             <div className="flex gap-4 justify-center">
-                <button onClick={() => setConfirmOverwrite(false)} className="px-6 py-2 bg-gray-800 text-white rounded-lg font-bold hover:bg-gray-700">Cancelar</button>
-                <button onClick={handleRandomize} className="px-6 py-2 bg-red-600 text-white rounded-lg font-bold hover:bg-red-500">Sim, Substituir</button>
+                <button onClick={() => setConfirmOverwrite(false)} className="px-8 py-3 bg-gray-900 border-4 border-gray-950 text-white font-black uppercase tracking-wider rounded-xl hover:bg-gray-700 transition-all shadow-neo active:translate-y-1 active:shadow-none">Cancelar</button>
+                <button onClick={handleRandomize} className="px-8 py-3 bg-red-600 border-4 border-gray-950 text-white font-black uppercase tracking-wider rounded-xl hover:bg-red-500 transition-all shadow-neo active:translate-y-1 active:shadow-none">Sim, Substituir</button>
             </div>
           </div>
         ) : (
           <>
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-black text-white flex items-center gap-3"><Dices className="text-emerald-500" /> Randomizador</h2>
-              <button onClick={onClose} className="text-gray-400 hover:text-white p-2 bg-gray-800 rounded-full"><X size={20} /></button>
+            <div className="flex justify-between items-center mb-8 pb-4 border-b-4 border-gray-950/20">
+              <h2 className="text-2xl font-black uppercase tracking-widest text-white flex items-center gap-3">
+                <Dices className="text-emerald-500" size={28} /> Randomizador
+              </h2>
+              <button onClick={onClose} className="p-2 bg-gray-950 border-2 border-gray-800 rounded-xl hover:bg-red-600 hover:border-gray-950 transition-colors">
+                <X size={20} strokeWidth={3} />
+              </button>
             </div>
 
             <div className="space-y-6">
-                <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                    {types.map(t => (
-                        <button key={t.id} onClick={() => setFilters({...filters, type_id: filters.type_id === t.id ? null : t.id})} 
-                            className={`p-2 rounded-lg border ${filters.type_id === t.id ? "border-emerald-400 bg-emerald-900/50" : "bg-gray-800 border-gray-700"}`}>
-                            <img src={t.icon} className="w-6 h-6 mx-auto" />
-                        </button>
-                    ))}
+                <div>
+                    <label className="flex items-center gap-2 font-black text-xs uppercase text-gray-400 mb-3 tracking-widest">
+                        <Filter size={14} /> Filtro por Tipo
+                    </label>
+                    <div className="grid grid-cols-6 sm:grid-cols-9 gap-2">
+                        {types.map(t => (
+                            <button key={t.id} onClick={() => setFilters({...filters, type_id: filters.type_id === t.id ? null : t.id})} 
+                                className={`p-2 rounded-lg border-4 transition-all ${filters.type_id === t.id ? "border-[#00E5FF] bg-gray-900" : "border-gray-950 bg-gray-900"} shadow-neo active:translate-y-0.5`}>
+                                <img src={t.icon} className="w-5 h-5 mx-auto" />
+                            </button>
+                        ))}
+                    </div>
                 </div>
 
-                <div className="bg-gray-950/30 border border-gray-800 rounded-2xl p-4 grid grid-cols-1 gap-4">
-                    <label className="flex items-center gap-3 text-gray-300">
-                        <input type="checkbox" checked={filters.includeLegendaries} onChange={e => setFilters({...filters, includeLegendaries: e.target.checked})} className="rounded bg-gray-800 w-5 h-5 text-emerald-500" />
+                <div className="bg-gray-950 border-4 border-gray-900 rounded-2xl p-4 grid grid-cols-1 gap-4 shadow-inner">
+                    <label className="flex items-center gap-3 text-white font-black text-xs uppercase tracking-widest cursor-pointer">
+                        <input type="checkbox" checked={filters.includeLegendaries} onChange={e => setFilters({...filters, includeLegendaries: e.target.checked})} className="accent-[#00E5FF] w-5 h-5" />
                         Incluir Lendários e Míticos
                     </label>
-                    <label className="flex items-center gap-3 text-gray-300">
-                        <input type="checkbox" checked={filters.noDuplicateEvolutionLine} onChange={e => setFilters({...filters, noDuplicateEvolutionLine: e.target.checked})} className="rounded bg-gray-800 w-5 h-5 text-emerald-500" />
-                        Não repetir Pokémon da mesma linha evolutiva
+                    <label className="flex items-center gap-3 text-white font-black text-xs uppercase tracking-widest cursor-pointer">
+                        <input type="checkbox" checked={filters.noDuplicateEvolutionLine} onChange={e => setFilters({...filters, noDuplicateEvolutionLine: e.target.checked})} className="accent-[#00E5FF] w-5 h-5" />
+                        Não repetir linha evolutiva
                     </label>
                 </div>
             </div>
 
-            <button onClick={handleRandomize} disabled={isGenerating} className="w-full mt-8 bg-emerald-600 py-4 rounded-xl font-black text-white">
-              {isGenerating ? "Sorteando..." : "Gerar Time Aleatório"}
+            <button 
+                onClick={handleRandomize} 
+                disabled={isGenerating} 
+                className="w-full mt-8 bg-emerald-500 border-4 border-gray-950 py-4 rounded-2xl font-black text-gray-950 uppercase tracking-widest text-sm hover:bg-emerald-400 transition-all shadow-neo active:translate-y-1 active:shadow-none disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              {isGenerating ? <><Loader2 className="animate-spin" size={20} /> Sorteando...</> : <><Zap size={18} /> Gerar Time Aleatório</>}
             </button>
           </>
         )}
