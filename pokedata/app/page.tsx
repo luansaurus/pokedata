@@ -19,7 +19,7 @@ export default function Home() {
       if (session) {
         router.push("/dashboard");
       } else {
-        setIsLoading(false);
+        router.push("/login");
       }
     };
 
