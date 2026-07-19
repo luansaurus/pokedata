@@ -4,9 +4,7 @@ import { useEffect, useState, use } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Header from "../../../components/Header";
 import { supabase } from "../../../lib/supabase";
-import { 
-  Loader2, AlertCircle, Search, ChevronLeft, ChevronRight, Crown, Star, Sparkles
-} from "lucide-react";
+import { Loader2, AlertCircle, Search, ChevronLeft, ChevronRight, Crown, Star, Sparkles } from "lucide-react";
 
 import PokemonOverview from "../../../components/pokemon/PokemonOverview";
 import PokemonMoves from "../../../components/pokemon/PokemonMoves";
@@ -36,17 +34,19 @@ export default function PokemonDetailPage({ params }: { params: Promise<{ pokemo
   const [loading, setLoading] = useState(true);
   const [isFetching, setIsFetching] = useState(false); 
   const [error, setError] = useState(false);
-  const [activeTab, setActiveTab] = useState<"info" | "moves" | "evolutions" | "encounters" >("info");
+  
+  // A cadeia evolutiva agora vive nas abas inferiores
+  const [activeTab, setActiveTab] = useState<"evolutions" | "moves" | "encounters">("evolutions");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
 
   useEffect(() => {
     const tab = searchParams.get('tab');
-    if (tab) setActiveTab(tab as any);
+    if (tab && (tab === "moves" || tab === "encounters" || tab === "evolutions")) setActiveTab(tab as any);
   }, [searchParams]);
 
-  const handleTabChange = (tab: "info" | "moves" | "evolutions" | "encounters", gameApiName?: string) => {
+  const handleTabChange = (tab: "evolutions" | "moves" | "encounters", gameApiName?: string) => {
     setActiveTab(tab);
     const gameQuery = gameApiName ? `&game=${gameApiName}` : "";
     window.history.replaceState(null, '', `?tab=${tab}${gameQuery}`);
@@ -72,13 +72,7 @@ export default function PokemonDetailPage({ params }: { params: Promise<{ pokemo
           let fromPoke = 0;
           let hasMorePoke = true;
           while (hasMorePoke) {
-            const { data: pokes, error: pokeError } = await supabase
-              .from("pokemon")
-              .select("id, name")
-              .eq("is_default", true)
-              .order("id")
-              .range(fromPoke, fromPoke + 999);
-              
+            const { data: pokes, error: pokeError } = await supabase.from("pokemon").select("id, name").eq("is_default", true).order("id").range(fromPoke, fromPoke + 999);
             if (pokeError) break;
             if (pokes && pokes.length > 0) {
               allPokeData = [...allPokeData, ...pokes];
@@ -95,11 +89,7 @@ export default function PokemonDetailPage({ params }: { params: Promise<{ pokemo
         if (!res.ok) throw new Error();
         const pokeJson = await res.json();
 
-        const { data: dbPoke } = await supabase
-          .from("pokemon")
-          .select("id, name, base_species_id, genus, is_legendary, is_mythical, form_name")
-          .eq("name", currentPokemon)
-          .single();
+        const { data: dbPoke } = await supabase.from("pokemon").select("id, name, base_species_id, genus, is_legendary, is_mythical, form_name").eq("name", currentPokemon).single();
 
         if (dbPoke) {
           setDbPokemon(dbPoke);
@@ -114,33 +104,19 @@ export default function PokemonDetailPage({ params }: { params: Promise<{ pokemo
               }
             } catch (e) { console.error(e); }
           }
-
           setData(pokeJson);
           
-          const { data: relatedForms } = await supabase
-            .from("pokemon")
-            .select("name, form_name, is_default")
-            .or(`id.eq.${speciesId},base_species_id.eq.${speciesId}`)
-            .order("id");
-          
+          const { data: relatedForms } = await supabase.from("pokemon").select("name, form_name, is_default").or(`id.eq.${speciesId},base_species_id.eq.${speciesId}`).order("id");
           if (relatedForms) {
-            // FILTRO ANTI-LIXO COSMÉTICO: Remove Pikachus de boné, cosplay, etc.
             const cleanedForms = relatedForms.filter((f: any) => {
               if (f.is_default) return true;
               if (!f.form_name) return true;
-              // Expressão regular que identifica palavras-chave de formas inúteis na gameplay
-              const invalidCosmetics = /cap|cosplay|starter|totem|star|belle|phd|libre|spiky|partner|resolute|pirouette/i;
-              return !invalidCosmetics.test(f.form_name);
+              return !/cap|cosplay|starter|totem|star|belle|phd|libre|spiky|partner|resolute|pirouette/i.test(f.form_name);
             });
             setForms(cleanedForms);
           }
 
-          const { data: adjacentPokes } = await supabase
-            .from("pokemon")
-            .select("id, name")
-            .in("id", [speciesId - 1, speciesId + 1])
-            .eq("is_default", true);
-
+          const { data: adjacentPokes } = await supabase.from("pokemon").select("id, name").in("id", [speciesId - 1, speciesId + 1]).eq("is_default", true);
           if (adjacentPokes) {
             setPrevPokemon(adjacentPokes.find(p => p.id === speciesId - 1) || null);
             setNextPokemon(adjacentPokes.find(p => p.id === speciesId + 1) || null);
@@ -165,184 +141,196 @@ export default function PokemonDetailPage({ params }: { params: Promise<{ pokemo
     const isCurrent = form.name === currentPokemon;
     let rawLabel = form.is_default ? "Padrão" : form.form_name.replace(/-/g, " ");
     let label = rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1);
-    
-    let icon = <img src="https://images.icon-icons.com/1898/PNG/512/pokemon_121114.png" alt="Padrão" className="w-5 h-5" />
-    let baseClass = "bg-gray-900 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-white";
+    let baseClass = "bg-gray-900 border-2 border-gray-950 text-gray-400 hover:bg-gray-700 shadow-neo active:translate-y-0.5 active:shadow-none";
 
     if (!form.is_default) {
       if (form.form_name.includes("mega")) {
         label = form.form_name.replace("mega", "Mega").replace("-x", " X").replace("-y", " Y");
-        icon = <img src="https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png" alt="Mega" className="w-5 h-5" />;
-        if (isCurrent) baseClass = "bg-gradient-to-r from-purple-600 to-pink-600 border-transparent text-white shadow-lg";
+        if (isCurrent) baseClass = "bg-purple-600 border-2 border-gray-950 text-white shadow-neo";
       } else if (form.form_name.includes("gmax")) {
         label = "Gigantamax";
-        icon = <img src="https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/f/e8ddc4da-23dd-4502-b65b-378c9cfe5efa/dffv4gc-26ecc0c6-34dd-49ec-a93a-7360dd5a95fc.png/v1/fill/w_894,h_894/gigantamax_icon_by_jormxdos_dffv4gc-pre.png?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1cm46YXBwOjdlMGQxODg5ODIyNjQzNzNhNWYwZDQxNWVhMGQyNmUwIiwiaXNzIjoidXJuOmFwcDo3ZTBkMTg4OTgyMjY0MzczYTVmMGQ0MTVlYTBkMjZlMCIsIm9iaiI6W1t7ImhlaWdodCI6Ijw9MTI4MCIsInBhdGgiOiIvZi9lOGRkYzRkYS0yM2RkLTQ1MDItYjY1Yi0zNzhjOWNmZTVlZmEvZGZmdjRnYy0yNmVjYzBjNi0zNGRkLTQ5ZWMtYTkzYS03MzYwZGQ1YTk1ZmMucG5nIiwid2lkdGgiOiI8PTEyODAifV1dLCJhdWQiOlsidXJuOnNlcnZpY2U6aW1hZ2Uub3BlcmF0aW9ucyJdfQ.upz_uLqCRF7S-DJzDuL5PH6jled4GkiHebFWE0-fMSM" alt="GMax" className="w-5 h-5 object-contain" />;
-        if (isCurrent) baseClass = "bg-gradient-to-r from-red-600 to-rose-600 border-transparent text-white shadow-lg";
+        if (isCurrent) baseClass = "bg-poke-red border-2 border-gray-950 text-white shadow-neo";
       } else if (form.form_name.includes("alola")) {
         label = "Alola";
-        icon = <img src="https://archives.bulbagarden.net/media/upload/0/04/Black_clover_HOME.png" alt="Alola" className="w-5 h-5 rendering-pixelated" />;
-        if (isCurrent) baseClass = "bg-gradient-to-r from-yellow-500 to-orange-500 border-transparent text-white shadow-lg";
+        if (isCurrent) baseClass = "bg-orange-500 border-2 border-gray-950 text-white shadow-neo";
       } else if (form.form_name.includes("galar")) {
         label = "Galar";
-        icon = <img src="https://archives.bulbagarden.net/media/upload/6/6e/Galar_symbol_HOME.png" alt="Galar" className="w-5 h-5 rendering-pixelated" />;
-        if (isCurrent) baseClass = "bg-gradient-to-r from-blue-600 to-cyan-600 border-transparent text-white shadow-lg";
+        if (isCurrent) baseClass = "bg-cyan-600 border-2 border-gray-950 text-white shadow-neo";
       } else if (form.form_name.includes("hisui")) {
         label = "Hisui";
-        icon = <img src="https://archives.bulbagarden.net/media/upload/6/6e/Arceus_mark_HOME.png" alt="Hisui" className="w-5 h-5 rendering-pixelated" />;
-        if (isCurrent) baseClass = "bg-gradient-to-r from-teal-600 to-emerald-600 border-transparent text-white shadow-lg";
+        if (isCurrent) baseClass = "bg-emerald-600 border-2 border-gray-950 text-white shadow-neo";
       } else if (form.form_name.includes("paldea")) {
         label = "Paldea";
-        icon = <img src="https://archives.bulbagarden.net/media/upload/f/fe/Paldea_icon_HOME.png" alt="Paldea" className="w-5 h-5 rendering-pixelated" />;
-        if (isCurrent) baseClass = "bg-gradient-to-r from-orange-600 to-amber-600 border-transparent text-white shadow-lg";
+        if (isCurrent) baseClass = "bg-amber-500 border-2 border-gray-950 text-white shadow-neo";
       }
     }
-
-    if (form.is_default && isCurrent) baseClass = "bg-gray-700 text-white shadow-md border-transparent";
+    if (form.is_default && isCurrent) baseClass = "bg-gray-700 text-white shadow-neo border-2 border-gray-950";
 
     return (
-      <button
-        key={form.name}
-        onClick={() => changePokemonSilently(form.name)} 
-        className={`px-5 py-2.5 rounded-xl text-sm font-black uppercase tracking-wider transition-all border flex items-center gap-2 ${baseClass}`}
-        style={form.is_default && isCurrent ? { borderColor: accentColor, borderWidth: '2px' } : {}}
-      >
-        {icon} {label}
+      <button key={form.name} onClick={() => changePokemonSilently(form.name)} className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1 ${baseClass}`}>
+        {label}
       </button>
     );
   };
 
   const getActiveSprite = () => {
     if (!data) return "";
-    if (isShiny) {
-      return data.sprites.other["official-artwork"].front_shiny || data.sprites.front_shiny;
-    }
-    return data.sprites.other["official-artwork"].front_default || data.sprites.front_default;
+    return isShiny ? (data.sprites.other["official-artwork"].front_shiny || data.sprites.front_shiny) 
+                   : (data.sprites.other["official-artwork"].front_default || data.sprites.front_default);
   };
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white pb-10">
+    <div className="min-h-screen bg-poke-darker text-white pb-20 font-sans">
       <Header />
-      <main className="max-w-5xl mx-auto px-6 py-8">
-        
-        <div className="relative mb-6 z-40 animate-fade-in">
-          <div className="relative">
-            <Search className="absolute left-4 top-3.5 text-gray-400" size={20} />
+      
+      <div className="max-w-6xl mx-auto px-4 mt-6 relative z-40">
+        <div className="relative max-w-sm">
+            <Search className="absolute left-4 top-3.5 text-gray-400" size={18} />
             <input 
-              type="text"
-              placeholder="Pesquisar outro Pokémon (min. 3 letras)..."
-              className="w-full bg-gray-800/80 backdrop-blur-sm border border-gray-700 text-white rounded-xl pl-12 pr-4 py-3 focus:outline-none focus:border-blue-500 shadow-lg transition-colors"
-              value={searchQuery}
-              onChange={(e) => { setSearchQuery(e.target.value); setShowDropdown(true); }}
-              onFocus={() => setShowDropdown(true)}
-              onBlur={() => setShowDropdown(false)} 
+              type="text" placeholder="Buscar Pokémon..."
+              className="w-full bg-gray-900 border-4 border-gray-950 text-white rounded-2xl pl-12 pr-4 py-2.5 focus:outline-none focus:border-poke-blue shadow-neo transition-all font-bold text-sm"
+              value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setShowDropdown(true); }}
+              onFocus={() => setShowDropdown(true)} onBlur={() => setTimeout(() => setShowDropdown(false), 200)} 
             />
-          </div>
-          
-          {showDropdown && searchQuery.length >= 3 && (
-            <div className="absolute top-full left-0 right-0 mt-2 bg-gray-800 border border-gray-700 rounded-xl shadow-2xl max-h-60 overflow-y-auto">
-              {allPokemon.filter(p => p.name.includes(searchQuery.toLowerCase())).slice(0, 10).map(p => (
-                <button 
-                  key={p.id}
-                  onMouseDown={(e) => { 
-                    e.preventDefault();
-                    setShowDropdown(false);
-                    setSearchQuery("");
-                    router.push(`/pokedata/${p.name}`);
-                  }}
-                  className="w-full text-left px-4 py-3 hover:bg-gray-700 flex items-center justify-between border-b border-gray-700/50"
-                >
-                  <span className="font-bold capitalize">{p.name.replace("-", " ")}</span>
-                  <span className="text-xs text-gray-500 font-mono">#{String(p.id).padStart(4, '0')}</span>
-                </button>
-              ))}
-            </div>
-          )}
         </div>
+        {showDropdown && searchQuery.length >= 3 && (
+          <div className="absolute top-full left-4 mt-2 w-full max-w-sm bg-gray-800 border-4 border-gray-950 rounded-2xl shadow-neo max-h-64 overflow-y-auto custom-scrollbar">
+            {allPokemon.filter(p => p.name.includes(searchQuery.toLowerCase())).slice(0, 10).map(p => (
+              <button 
+                key={p.id} 
+                onMouseDown={(e) => { 
+                  e.preventDefault(); 
+                  setShowDropdown(false); 
+                  setSearchQuery(""); 
+                  router.push(`/pokedata/${p.name}`); 
+                }}
+                className="w-full text-left px-4 py-3 hover:bg-gray-700 flex items-center justify-between border-b-2 border-gray-900 last:border-0"
+              >
+                <span className="font-black uppercase tracking-wider text-sm">{p.name.replace("-", " ")}</span>
+                <span className="text-xs text-gray-400 font-pixel">#{String(p.id).padStart(4, '0')}</span>
+              </button>
+            ))}
+          </div>
+      )}
+      </div>
 
+      <main className="max-w-6xl mx-auto px-4 py-6">
         {loading ? (
-          <div className="flex justify-center py-20"><Loader2 className="w-12 h-12 text-blue-500 animate-spin" /></div>
+          <div className="flex justify-center py-40"><Loader2 className="w-16 h-16 text-poke-red animate-spin" /></div>
         ) : error ? (
-          <div className="bg-red-500/10 border border-red-500/30 p-8 rounded-2xl text-center"><AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" /><h2 className="text-2xl font-bold">Pokémon não encontrado!</h2></div>
+          <div className="bg-red-900/80 border-4 border-gray-950 p-8 rounded-3xl text-center shadow-neo max-w-xl mx-auto mt-20">
+            <AlertCircle className="w-16 h-16 text-poke-red mx-auto mb-4" />
+            <h2 className="text-3xl font-black uppercase">Erro de Leitura</h2>
+          </div>
         ) : (
-          <div className="bg-gray-800 rounded-3xl overflow-hidden border border-gray-700 shadow-xl">
+          <div className="space-y-6">
             
-            <div className="flex justify-between items-center bg-gray-900/60 px-6 py-3 border-b border-gray-700/50">
-              {prevPokemon ? (
-                <button onClick={() => changePokemonSilently(prevPokemon.name)} className="flex items-center gap-3 text-gray-400 hover:text-white group transition-colors">
-                  <div className="bg-gray-800 p-1.5 rounded-full group-hover:bg-gray-700 shadow-inner border border-gray-700">
-                    <ChevronLeft size={16} />
-                  </div>
-                  <span className="font-bold capitalize text-sm sm:block hidden">{prevPokemon.name.replace("-", " ")}</span>
-                </button>
-              ) : <div />}
+            {/* O APARELHO DA POKÉDEX (Compactado) */}
+            <div className="flex flex-col md:flex-row bg-poke-red border-8 border-gray-950 rounded-3xl shadow-[8px_8px_0px_0px_rgba(0,0,0,0.5)] overflow-hidden relative">
               
-              {nextPokemon ? (
-                <button onClick={() => changePokemonSilently(nextPokemon.name)} className="flex items-center gap-3 text-gray-400 hover:text-white group transition-colors text-right">
-                  <span className="font-bold capitalize text-sm sm:block hidden">{nextPokemon.name.replace("-", " ")}</span>
-                  <div className="bg-gray-800 p-1.5 rounded-full group-hover:bg-gray-700 shadow-inner border border-gray-700">
-                    <ChevronRight size={16} />
-                  </div>
-                </button>
-              ) : <div />}
+              {/* TELA ESQUERDA: Apenas o Modelo */}
+              <div className="flex-1 p-3 md:p-4 flex flex-col bg-poke-red">
+                 <div className="flex gap-2 mb-3">
+                    <div className="w-10 h-10 rounded-full bg-[#00E5FF] border-4 border-gray-950 shadow-inner flex items-center justify-center">
+                       <div className="w-2.5 h-2.5 bg-white rounded-full translate-x-[-6px] translate-y-[-6px] opacity-70"></div>
+                    </div>
+                    <div className="w-3 h-3 rounded-full bg-red-500 border-2 border-gray-950 mt-1"></div>
+                    <div className="w-3 h-3 rounded-full bg-yellow-400 border-2 border-gray-950 mt-1"></div>
+                    <div className="w-3 h-3 rounded-full bg-green-500 border-2 border-gray-950 mt-1"></div>
+                 </div>
+
+                 <div className="bg-[#DEDEDE] border-4 border-gray-950 rounded-xl p-3 flex-1 flex flex-col shadow-inner relative">
+                    <div className="flex justify-between items-center bg-gray-950 text-white px-3 py-1.5 rounded border-2 border-gray-700 shadow-inner mb-3">
+                       <h1 className="text-lg md:text-xl font-black uppercase tracking-widest">{data.name.replace("-", " ")}</h1>
+                       <span className="font-pixel text-xs text-gray-300">no. {String(data.id).padStart(3, '0')}</span>
+                    </div>
+
+                    <div className="flex-1 bg-white border-2 border-gray-400 rounded flex items-center justify-center relative overflow-hidden group min-h-[200px]">
+                       <div className="absolute top-[-50%] left-[-50%] w-[200%] h-[200%] bg-gradient-to-br from-white/40 via-transparent to-transparent -rotate-45 pointer-events-none"></div>
+                       <img src={getActiveSprite()} alt={data.name} className="w-48 h-48 object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.4)] group-hover:scale-105 transition-transform relative z-10" />
+                       {isShiny && <Sparkles size={24} className="absolute top-4 right-4 text-poke-yellow animate-spin-slow z-20 drop-shadow-md" />}
+                    </div>
+
+                    <div className="flex justify-between items-center mt-3 gap-3">
+                       <button onClick={() => setIsShiny(!isShiny)} className={`btn-neo px-4 py-2 text-[10px] w-full flex justify-center ${isShiny ? "bg-poke-yellow text-gray-900" : "bg-gray-300 text-gray-900"}`}>
+                          Mudar Variante (Shiny)
+                       </button>
+                       <div className="flex gap-2 shrink-0">
+                          <button onClick={() => prevPokemon && changePokemonSilently(prevPokemon.name)} disabled={!prevPokemon} className="btn-neo bg-gray-900 text-white p-2 disabled:opacity-50"><ChevronLeft size={16}/></button>
+                          <button onClick={() => nextPokemon && changePokemonSilently(nextPokemon.name)} disabled={!nextPokemon} className="btn-neo bg-gray-900 text-white p-2 disabled:opacity-50"><ChevronRight size={16}/></button>
+                       </div>
+                    </div>
+                 </div>
+              </div>
+
+              {/* DOBRADIÇA CENTRAL */}
+              <div className="hidden md:flex w-10 bg-red-800 border-x-4 border-gray-950 shadow-[inset_6px_0px_10px_rgba(0,0,0,0.4)] z-0 flex-col justify-evenly">
+                 <div className="h-16 border-y-4 border-gray-950 bg-red-700 shadow-inner"></div>
+                 <div className="h-16 border-y-4 border-gray-950 bg-red-700 shadow-inner"></div>
+              </div>
+
+              {/* TELA DIREITA: Tipagem, Genus, Formas, Stats e Abilities */}
+              <div className="flex-1 p-3 md:p-4 bg-poke-red border-t-8 md:border-t-0 border-gray-950 flex flex-col relative z-10">
+                 
+                 {/* Tipagem e Espécie agrupados */}
+                 <div className="flex flex-wrap gap-2 mb-3 justify-between items-center bg-gray-950 p-2 rounded-xl border-2 border-gray-900 shadow-inner">
+                    {dbPokemon?.genus && <p className="text-gray-400 font-black text-[10px] uppercase tracking-wider">Espécie: <span className="text-white">{dbPokemon.genus}</span></p>}
+                    <div className="flex gap-1.5">
+                      {data.types.map((t: any) => {
+                         const typeInfo = dbTypes.find(dbT => dbT.name === t.type.name);
+                         return (
+                            <div key={t.type.name} className="px-3 py-1 rounded-lg border-2 border-gray-950 shadow-neo text-[10px] font-black uppercase text-white" style={{ backgroundColor: typeInfo?.color || "#4B5563" }}>
+                               {t.type.name}
+                            </div>
+                         );
+                      })}
+                    </div>
+                 </div>
+
+                 {/* Botões para Formas Alternativas */}
+                 {forms.length > 1 && (
+                    <div className="flex flex-wrap gap-1.5 mb-3 p-2 bg-red-800 rounded-lg shadow-inner border-2 border-gray-950">
+                       <p className="text-[8px] font-black uppercase w-full text-white/70 mb-1">Alternar Forma:</p>
+                       {forms.map(form => renderFormButton(form))}
+                    </div>
+                 )}
+
+                 {/* Tela LCD contendo apenas Base Stats e Abilities (Overview puro) */}
+                 <div className="flex-1 bg-[#8bcc99] border-4 border-gray-950 rounded-xl p-3 shadow-[inset_4px_4px_10px_rgba(0,0,0,0.2)] text-gray-900 flex flex-col gap-2 overflow-y-auto custom-scrollbar">
+                  <PokemonOverview 
+                      pokemonData={data} 
+                      dbGames={dbGames} 
+                      dbTypes={dbTypes} 
+                      accentColor="#111827" 
+                      onChangeTab={handleTabChange as any} 
+                  />
+                </div>
+              </div>
             </div>
 
-            <div className={`transition-all duration-300 ${isFetching ? 'opacity-40 blur-[2px] pointer-events-none' : 'opacity-100'}`}>
-              <div className="flex flex-col md:flex-row items-center gap-8 p-8 border-b border-gray-700 bg-gray-800/50 relative">
-                <div className="flex flex-col items-center gap-4">
-                  <div className="relative group">
-                    <img src={getActiveSprite()} alt={data.name} className="w-48 h-48 object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.5)] transition-transform duration-300 group-hover:scale-105" />
-                    {isShiny && (
-                      <div className="absolute top-0 right-0 bg-yellow-500/20 border border-yellow-500/30 p-1 rounded-full animate-pulse shadow-md">
-                        <Sparkles size={16} className="text-yellow-400" />
-                      </div>
-                    )}
-                  </div>
-                  <button onClick={() => setIsShiny(!isShiny)} className={`px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider border flex items-center gap-1.5 shadow-md ${isShiny ? "bg-gradient-to-r from-yellow-500/20 to-orange-500/20 border-yellow-500/40 text-yellow-400" : "bg-gray-900 border-gray-700 text-gray-400 hover:text-white"}`}>
-                    <Sparkles size={12} className={isShiny ? "animate-spin text-yellow-400" : ""} /> {isShiny ? "Shiny Ativado!" : "Ver Shiny"}
-                  </button>
-                </div>
+            {/* SEÇÃO INFERIOR EXTRALONGA: Evoluções, Moves e Rotas */}
+            <div className="pokedex-paper rounded-3xl border-4 border-gray-950 shadow-neo overflow-hidden">
+               <div className="flex bg-gray-950 p-2 gap-2 border-b-4 border-gray-950 overflow-x-auto custom-scrollbar">
+                  {[{ id: "evolutions", label: "Cadeia Evolutiva" }, { id: "moves", label: "Ataques (Moveset)" }, { id: "encounters", label: "Rotas de Captura" }].map(tab => (
+                    <button 
+                       key={tab.id} onClick={() => handleTabChange(tab.id as any)}
+                       className={`px-5 py-2.5 font-black text-xs uppercase tracking-wider rounded-xl border-2 border-gray-950 transition-all whitespace-nowrap ${
+                         activeTab === tab.id ? "bg-blue-500 text-white shadow-inner" : "bg-gray-900 text-gray-500 shadow-neo active:translate-y-0.5 active:shadow-none hover:text-white"
+                       }`}
+                       style={activeTab === tab.id ? { backgroundColor: accentColor, color: '#fff' } : {}}
+                    >
+                       {tab.label}
+                    </button>
+                  ))}
+               </div>
 
-                <div className="text-center md:text-left flex-1">
-                  <div className="flex items-center justify-center md:justify-start gap-3 mb-2">
-                    <span className="text-gray-400 font-mono text-xl tracking-widest">#{String(data.id).padStart(4, '0')}</span>
-                    {dbPokemon?.is_legendary && <span className="bg-yellow-500/20 text-yellow-400 border border-yellow-500/40 px-2 py-0.5 rounded text-[10px] font-black uppercase flex items-center gap-1"><Crown size={12} /> Lendário</span>}
-                    {dbPokemon?.is_mythical && <span className="bg-purple-500/20 text-purple-400 border border-purple-500/40 px-2 py-0.5 rounded text-[10px] font-black uppercase flex items-center gap-1"><Star size={12} /> Mítico</span>}
-                  </div>
-                  <h1 className="text-5xl font-black capitalize leading-none flex items-center gap-4 justify-center md:justify-start">{data.name.replace("-", " ")}</h1>
-                  {dbPokemon?.genus && <p className="text-gray-400 font-medium italic mt-1.5 mb-4 text-lg">The {dbPokemon.genus}</p>}
-                  <div className="flex flex-wrap justify-center md:justify-start gap-2 mb-6">
-                    {data.types.map((t: any) => {
-                      const typeInfo = dbTypes.find(dbT => dbT.name === t.type.name);
-                      return (
-                        <span key={t.type.name} className="flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-bold uppercase text-white border border-white/20" style={{ backgroundColor: typeInfo?.color || "#4B5563" }}>
-                          {typeInfo?.icon && <img src={typeInfo.icon} alt={t.type.name} className="w-4 h-4" />} {t.type.name}
-                        </span>
-                      );
-                    })}
-                  </div>
-                  {forms.length > 1 && <div className="flex flex-wrap gap-2 justify-center md:justify-start">{forms.map(form => renderFormButton(form))}</div>}
-                </div>
-              </div>
-              
-              <div className="flex border-b border-gray-700 bg-gray-900/50 overflow-x-auto custom-scrollbar">
-                {[{ id: "info", label: "Visão Geral" }, { id: "moves", label: "Moveset" }, { id: "evolutions", label: "Cadeia Evolutiva" }, { id: "encounters", label: "Onde Encontrar" }].map(tab => (
-                  <button 
-                    key={tab.id} onClick={() => handleTabChange(tab.id as any)}
-                    className={`px-6 py-4 font-bold whitespace-nowrap border-b-2 ${activeTab === tab.id ? "border-blue-500 text-blue-400" : "border-transparent text-gray-400 hover:text-white"}`}
-                    style={activeTab === tab.id ? { borderColor: accentColor, color: accentColor } : {}}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="p-8">
-                {activeTab === "info" && <PokemonOverview pokemonData={data} dbGames={dbGames} dbTypes={dbTypes} accentColor={accentColor} onChangeTab={handleTabChange} />}
-                {activeTab === "moves" && <PokemonMoves movesData={data.moves} dbGames={dbGames} accentColor={accentColor} />}
-                {activeTab === "evolutions" && <PokemonEvolutions speciesUrl={data.species.url} activePokemon={data.name} accentColor={accentColor} onChangePokemon={changePokemonSilently} />}
-                {activeTab === "encounters" && <PokemonEncounters pokemonData={data} encountersUrl={data.location_area_encounters} dbGames={dbGames} accentColor={accentColor} />}
-              </div>
+               <div className="p-6 sm:p-8 bg-gray-900/10 min-h-[300px]">
+                  {activeTab === "evolutions" && <PokemonEvolutions speciesUrl={data.species.url} activePokemon={data.name} accentColor={accentColor} onChangePokemon={changePokemonSilently} />}
+                  {activeTab === "moves" && <PokemonMoves pokemonData={data} movesData={data.moves} dbGames={dbGames} accentColor={accentColor}  />}
+                  {activeTab === "encounters" && <PokemonEncounters pokemonData={data} encountersUrl={data.location_area_encounters} dbGames={dbGames} accentColor={accentColor} />}
+               </div>
             </div>
+
           </div>
         )}
       </main>

@@ -28,7 +28,6 @@ export default function MoveSelectorModal({ pokemonName, selectedFormat, onClose
   const [groupedMoves, setGroupedMoves] = useState<Record<string, any[]>>({ "level-up": [], "machine": [], "egg": [], "tutor": [] });
   const [error, setError] = useState(false);
 
-  // Estados de Filtro
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedType, setSelectedType] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
@@ -49,9 +48,7 @@ export default function MoveSelectorModal({ pokemonName, selectedFormat, onClose
             "scarlet-violet": "scarlet-violet"
         };
         
-        if (targetVersion && versionMap[targetVersion]) {
-            targetVersion = versionMap[targetVersion];
-        }
+        if (targetVersion && versionMap[targetVersion]) targetVersion = versionMap[targetVersion];
 
         const cleanName = pokemonName.toLowerCase().replace(/ /g, "-");
         const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${cleanName}`);
@@ -62,27 +59,15 @@ export default function MoveSelectorModal({ pokemonName, selectedFormat, onClose
         
         pokeJson.moves.forEach((m: any) => {
           let detail = m.version_group_details.find((v: any) => v.version_group.name === targetVersion);
-
-          if (!detail) {
-            detail = m.version_group_details.find((v: any) => v.version_group.name === "scarlet-violet");
-          }
-
-          if (!detail && m.version_group_details.length > 0) {
-            detail = m.version_group_details[m.version_group_details.length - 1];
-          }
+          if (!detail) detail = m.version_group_details.find((v: any) => v.version_group.name === "scarlet-violet");
+          if (!detail && m.version_group_details.length > 0) detail = m.version_group_details[m.version_group_details.length - 1];
 
           if (detail) {
-            validMovesMap.set(m.move.name, { 
-              method: detail.move_learn_method.name, 
-              level: detail.level_learned_at 
-            });
+            validMovesMap.set(m.move.name, { method: detail.move_learn_method.name, level: detail.level_learned_at });
           }
         });
 
-        const { data: allDbMoves, error: dbError } = await supabase
-            .from("move")
-            .select(`*, type ( name, color, icon )`);
-
+        const { data: allDbMoves, error: dbError } = await supabase.from("move").select(`*, type ( name, color, icon )`);
         if (dbError || !allDbMoves) throw new Error("DB falhou");
 
         const groups: Record<string, any[]> = {}; 
@@ -96,16 +81,9 @@ export default function MoveSelectorModal({ pokemonName, selectedFormat, onClose
             if (!groups[method]) groups[method] = [];
 
             groups[method].push({
-                id: dbMove.id,
-                name: dbMove.name,
-                effect_short: dbMove.effect_short,
-                effect_full: dbMove.effect_full,
-                level: learnInfo.level,
-                power: dbMove.power ?? "--",
-                accuracy: dbMove.accuracy ?? "--",
-                pp: dbMove.pp ?? "--",
-                damage_class: dbMove.damage_class ?? "status",
-                type: dbMove.type ?? { name: "normal", color: "#9CA3AF" }
+                id: dbMove.id, name: dbMove.name, effect_short: dbMove.effect_short, effect_full: dbMove.effect_full,
+                level: learnInfo.level, power: dbMove.power ?? "--", accuracy: dbMove.accuracy ?? "--",
+                pp: dbMove.pp ?? "--", damage_class: dbMove.damage_class ?? "status", type: dbMove.type ?? { name: "normal", color: "#9CA3AF" }
             });
           }
         });
@@ -123,13 +101,11 @@ export default function MoveSelectorModal({ pokemonName, selectedFormat, onClose
     return () => { isMounted = false; };
   }, [pokemonName, selectedFormat]);
 
-  // Função de filtragem combinada (Nome AND Tipo AND Categoria)
   const filterMoves = (moves: any[]) => {
     return moves.filter(m => {
       const matchName = !searchQuery || m.name.toLowerCase().includes(searchQuery.toLowerCase().replace(" ", "-"));
       const matchType = !selectedType || m.type.name.toLowerCase() === selectedType.toLowerCase();
       const matchCategory = !selectedCategory || m.damage_class.toLowerCase() === selectedCategory.toLowerCase();
-      
       return matchName && matchType && matchCategory;
     });
   };
@@ -139,37 +115,50 @@ export default function MoveSelectorModal({ pokemonName, selectedFormat, onClose
     if (filtered.length === 0) return null;
 
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-8 animate-fade-in">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8 animate-fade-in">
         {filtered.map((m, idx) => (
           <button 
             key={`${m.name}-${idx}`} 
             onClick={() => onSelect(m)}
-            className="rounded-xl p-3 flex flex-col justify-between border border-white/10 shadow-lg text-white text-left hover:scale-[1.02] hover:ring-2 hover:ring-white/50 transition-all cursor-pointer outline-none relative overflow-hidden group" 
-            style={{ backgroundColor: `${m.type.color || "#4B5563"}dd` }}
+            className="rounded-2xl p-4 flex flex-col justify-between border-4 border-gray-950 shadow-neo text-white text-left active:translate-y-1 active:shadow-none hover:brightness-110 transition-all cursor-pointer outline-none relative overflow-hidden group" 
+            style={{ backgroundColor: `${m.type.color || "#4B5563"}` }}
           >
-            <div className="flex justify-between items-start w-full mb-2 relative z-10">
+            <div className="flex justify-between items-start w-full mb-3 relative z-10">
               <div className="flex items-center gap-2">
-                {m.type.icon && <div className="w-5 h-5 bg-black/30 rounded-full flex items-center justify-center p-1"><img src={m.type.icon} alt={m.type.name} className="w-3.5 h-3.5 drop-shadow-md" /></div>}
-                <span className="font-black text-[13px] leading-tight capitalize tracking-tight drop-shadow-md break-words line-clamp-2">
+                {m.type.icon && (
+                  <div className="w-6 h-6 bg-gray-950/40 rounded-full border-2 border-gray-950 shadow-inner flex items-center justify-center p-1 shrink-0">
+                    <img src={m.type.icon} alt={m.type.name} className="w-4 h-4 drop-shadow-md" />
+                  </div>
+                )}
+                <span className="font-black text-sm uppercase tracking-wider drop-shadow-md leading-tight">
                   {m.name.replace(/-/g, " ")}
                 </span>
               </div>
-              {showLevel && <span className="text-[11px] font-black bg-black/40 px-1.5 py-0.5 rounded shadow-inner whitespace-nowrap">Lv. {m.level}</span>}
+              {showLevel && <span className="text-[10px] font-pixel text-white bg-gray-950/40 border-2 border-gray-950 px-2 py-1 rounded-xl shadow-inner whitespace-nowrap">Lv. {String(m.level).padStart(2, '0')}</span>}
             </div>
             
-            <div>
-              <p className="text-[13px] text-white/90 italic leading-tight mb-3 line-clamp-3">
-                {m.effect_full || m.effect_short || "Sem descrição disponível."}
+            <div className="mb-4">
+              <p className="text-xs font-bold text-white/90 leading-relaxed line-clamp-3 bg-gray-950/20 p-2 rounded-lg border border-gray-950/30">
+                {m.effect_short || m.effect_full || "Sem descrição disponível."}
               </p>
             </div>
             
-            <div className="grid grid-cols-4 gap-1 bg-black/30 p-2 rounded-lg text-center font-bold items-center shadow-inner w-full relative z-10 mt-auto">
-              <div><span className="text-white/60 text-[9px] uppercase block mb-0.5">Poder</span><span className="text-xs">{m.power}</span></div>
-              <div><span className="text-white/60 text-[9px] uppercase block mb-0.5">Prec.</span><span className="text-xs">{m.accuracy === "--" ? "--" : `${m.accuracy}%`}</span></div>
-              <div><span className="text-white/60 text-[9px] uppercase block mb-0.5">PP</span><span className="text-xs">{m.pp}</span></div>
+            <div className="grid grid-cols-4 gap-1.5 bg-gray-950/40 border-2 border-gray-950 p-2 rounded-xl text-center items-center shadow-inner w-full relative z-10 mt-auto">
+              <div className="flex flex-col items-center">
+                <span className="text-white/70 text-[8px] font-black uppercase mb-1">Poder</span>
+                <span className="font-pixel text-[10px] text-white">{m.power}</span>
+              </div>
+              <div className="flex flex-col items-center">
+                <span className="text-white/70 text-[8px] font-black uppercase mb-1">Prec.</span>
+                <span className="font-pixel text-[10px] text-white">{m.accuracy === "--" ? "--" : `${m.accuracy}%`}</span>
+              </div>
+              <div className="flex flex-col items-center">
+                <span className="text-white/70 text-[8px] font-black uppercase mb-1">PP</span>
+                <span className="font-pixel text-[10px] text-white">{m.pp}</span>
+              </div>
               <div className="flex justify-center">
-                <span className={`text-[9px] uppercase font-black tracking-wider px-1.5 py-0.5 rounded shadow ${m.damage_class === "physical" ? "bg-red-500 text-white" : m.damage_class === "special" ? "bg-blue-500 text-white" : "bg-gray-500 text-white"}`}>
-                  {m.damage_class === "physical" ? "Físico" : m.damage_class === "special" ? "Esp." : "Status"}
+                <span className={`text-[8px] uppercase font-black tracking-wider px-2 py-1 rounded-lg border-2 border-gray-950 shadow-neo ${m.damage_class === "physical" ? "bg-red-500 text-white" : m.damage_class === "special" ? "bg-[#00E5FF] text-gray-950" : "bg-gray-400 text-gray-950"}`}>
+                  {m.damage_class === "physical" ? "FÍS" : m.damage_class === "special" ? "ESP" : "STA"}
                 </span>
               </div>
             </div>
@@ -179,93 +168,80 @@ export default function MoveSelectorModal({ pokemonName, selectedFormat, onClose
     );
   };
 
-  // Verifica se há algum golpe sendo renderizado após os filtros para mostrar a mensagem de "Nenhum resultado"
   const hasVisibleMoves = Object.values(groupedMoves).some(moves => filterMoves(moves).length > 0);
 
   return (
-    <div translate="no" className="fixed inset-0 z-[60] bg-black/90 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 animate-fade-in">
-      <div className="bg-gray-900 border border-gray-700 w-full max-w-5xl h-[95vh] sm:h-[90vh] rounded-2xl sm:rounded-3xl flex flex-col shadow-2xl overflow-hidden">
+    <div translate="no" className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
+      <div className="bg-gray-800 border-4 border-gray-950 w-full max-w-5xl h-[95vh] sm:h-[90vh] rounded-3xl flex flex-col shadow-[8px_8px_0px_0px_rgba(0,0,0,0.8)] overflow-hidden">
         
-        {/* Header Fixo com Filtros */}
-        <div className="flex flex-col gap-4 p-4 sm:p-6 border-b border-gray-800 bg-gray-800/50 shrink-0">
+        {/* Header Fixo Neo-Brutalista */}
+        <div className="flex flex-col gap-4 p-5 border-b-4 border-gray-950 bg-gray-900 shrink-0 relative z-10">
           <div className="flex justify-between items-center">
             <div>
-              <h2 className="text-xl sm:text-2xl font-black text-white capitalize flex items-center gap-2">
-                <Swords className="text-blue-500" /> Golpes de {pokemonName.replace(/-/g, " ")}
+              <h2 className="text-xl sm:text-2xl font-black text-white uppercase tracking-widest flex items-center gap-2 drop-shadow-sm">
+                <Swords className="text-poke-blue" /> Golpes de {pokemonName.replace(/-/g, " ")}
               </h2>
-              <p className="text-xs sm:text-sm text-gray-400 capitalize mt-1">Formato: {selectedFormat.replace(/-/g, " ")}</p>
+              <p className="text-xs font-bold text-gray-400 uppercase mt-1">Formato: {selectedFormat.replace(/-/g, " ")}</p>
             </div>
-            <button onClick={onClose} className="p-2 bg-gray-800 hover:bg-gray-700 text-gray-400 hover:text-white rounded-full transition-colors shrink-0">
+            <button onClick={onClose} className="p-2 bg-poke-red border-2 border-gray-950 shadow-neo text-white hover:bg-red-600 rounded-xl transition-all active:translate-y-0.5 active:shadow-none shrink-0">
               <X size={24} />
             </button>
           </div>
           
-          {/* Barra de Pesquisa e Filtros */}
           <div className="flex flex-col md:flex-row gap-3 w-full">
-            {/* Input Nome */}
             <div className="relative flex-1">
-              <Search className="absolute left-4 top-3 text-gray-500" size={18} />
+              <Search className="absolute left-4 top-3.5 text-gray-400" size={18} />
               <input 
-                type="text"
-                placeholder="Buscar golpe pelo nome..."
-                className="w-full pl-12 pr-4 py-2.5 bg-gray-950 border border-gray-700 rounded-xl text-white focus:outline-none focus:border-blue-500 shadow-inner text-sm"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                type="text" placeholder="Buscar golpe pelo nome..."
+                className="w-full pl-12 pr-4 py-3 bg-gray-950 border-2 border-gray-700 rounded-xl text-white font-bold focus:outline-none focus:border-poke-blue transition-colors text-sm"
+                value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
             
-            {/* Select Categoria */}
             <div className="relative w-full md:w-48 shrink-0">
-              <Filter className="absolute left-3 top-3 text-gray-500" size={16} />
+              <Filter className="absolute left-3 top-3.5 text-gray-400" size={16} />
               <select 
-                className="w-full pl-10 pr-4 py-2.5 bg-gray-950 border border-gray-700 rounded-xl text-white focus:outline-none focus:border-blue-500 shadow-inner text-sm appearance-none cursor-pointer"
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
+                className="w-full pl-10 pr-4 py-3 bg-gray-950 border-2 border-gray-700 rounded-xl text-white font-black uppercase text-[10px] tracking-wider focus:outline-none focus:border-poke-blue transition-colors appearance-none cursor-pointer"
+                value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)}
               >
-                <option value="">Todas as Categorias</option>
-                {DAMAGE_CLASSES.map(dc => (
-                  <option key={dc.value} value={dc.value}>{dc.label}</option>
-                ))}
+                <option value="">Todas Categorias</option>
+                {DAMAGE_CLASSES.map(dc => <option key={dc.value} value={dc.value}>{dc.label}</option>)}
               </select>
             </div>
 
-            {/* Select Tipo */}
             <div className="relative w-full md:w-48 shrink-0">
-              <Filter className="absolute left-3 top-3 text-gray-500" size={16} />
+              <Filter className="absolute left-3 top-3.5 text-gray-400" size={16} />
               <select 
-                className="w-full pl-10 pr-4 py-2.5 bg-gray-950 border border-gray-700 rounded-xl text-white focus:outline-none focus:border-blue-500 shadow-inner text-sm appearance-none cursor-pointer capitalize"
-                value={selectedType}
-                onChange={(e) => setSelectedType(e.target.value)}
+                className="w-full pl-10 pr-4 py-3 bg-gray-950 border-2 border-gray-700 rounded-xl text-white font-black uppercase text-[10px] tracking-wider focus:outline-none focus:border-poke-blue transition-colors appearance-none cursor-pointer"
+                value={selectedType} onChange={(e) => setSelectedType(e.target.value)}
               >
-                <option value="">Todos os Tipos</option>
-                {POKEMON_TYPES.map(type => (
-                  <option key={type} value={type}>{type}</option>
-                ))}
+                <option value="">Todos Tipos</option>
+                {POKEMON_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
               </select>
             </div>
           </div>
         </div>
 
-        {/* Corpo da Lista */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 custom-scrollbar bg-gray-900/30">
+        {/* Corpo da Lista (Textura Papel Opcional, aqui deixei escuro para o modal) */}
+        <div className="flex-1 overflow-y-auto p-5 custom-scrollbar bg-gray-800">
           {loading ? (
             <div className="flex flex-col items-center justify-center h-full gap-4">
-              <Loader2 className="animate-spin text-blue-500 w-12 h-12" />
-              <p className="text-gray-400 font-bold animate-pulse">Consultando biblioteca de golpes...</p>
+              <Loader2 className="animate-spin text-poke-red w-16 h-16" />
+              <p className="text-gray-300 font-black uppercase tracking-widest animate-pulse">Acessando TM Machine...</p>
             </div>
           ) : error ? (
              <div className="flex flex-col items-center justify-center h-full gap-4 text-center">
-               <AlertCircle className="text-red-500 w-16 h-16" />
-               <p className="text-white font-bold text-lg">Erro ao carregar os golpes.</p>
+               <AlertCircle className="text-poke-red w-20 h-20" />
+               <p className="text-white font-black uppercase tracking-widest text-xl">Erro de Leitura de Disco.</p>
              </div>
           ) : !hasVisibleMoves ? (
-             <div className="flex flex-col items-center justify-center h-40 text-gray-500">
-               <Search className="w-10 h-10 mb-2 opacity-50" />
-               <p className="italic text-sm">Nenhum golpe encontrado com estes filtros.</p>
+             <div className="flex flex-col items-center justify-center h-40 bg-gray-900 border-4 border-gray-950 border-dashed rounded-3xl mx-auto max-w-md mt-10 p-6">
+               <Search className="w-12 h-12 mb-4 text-gray-600" />
+               <p className="font-black uppercase tracking-widest text-gray-500 text-center">Nenhum golpe encontrado.</p>
                {(searchQuery || selectedType || selectedCategory) && (
                  <button 
                    onClick={() => { setSearchQuery(""); setSelectedType(""); setSelectedCategory(""); }}
-                   className="mt-3 text-blue-400 hover:text-blue-300 text-xs font-bold underline"
+                   className="mt-4 bg-poke-blue text-gray-950 px-4 py-2 rounded-lg font-black uppercase text-[10px] tracking-wider border-2 border-gray-950 shadow-neo active:translate-y-0.5 active:shadow-none"
                  >
                    Limpar Filtros
                  </button>
@@ -273,12 +249,11 @@ export default function MoveSelectorModal({ pokemonName, selectedFormat, onClose
              </div>
           ) : (
             Object.entries(groupedMoves).map(([method, moves]) => {
-              // Verifica se este grupo tem algum golpe após os filtros para decidir se exibe o título do grupo
               if (filterMoves(moves).length === 0) return null;
               return (
-                <div key={method} className="mb-8">
-                  <h4 className="text-base sm:text-lg font-black mb-4 flex items-center gap-2 border-b border-gray-800 pb-2 text-gray-300 capitalize">
-                    <Swords size={18} className="text-blue-500" /> {method.replace(/-/g, " ")}
+                <div key={method} className="mb-10">
+                  <h4 className="text-lg md:text-xl font-black uppercase tracking-widest mb-4 flex items-center gap-2 border-b-4 border-gray-950/40 pb-2 text-white">
+                    <Swords size={20} className="text-poke-yellow" /> Método: {method.replace(/-/g, " ")}
                   </h4>
                   {renderMoveGrid(moves, method === "level-up")}
                 </div>

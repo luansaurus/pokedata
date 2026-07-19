@@ -1,26 +1,48 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-poke-red: #EE1515;
+  --color-poke-yellow: #FFCC00;
+  --color-poke-blue: #00E5FF;
+  --color-poke-dark: #111827;
+  --color-poke-darker: #0B0F19;
+  
+  --font-sans: "Nunito", sans-serif;
+  --font-pixel: "Press Start 2P", monospace;
+  
+  --shadow-neo: 4px 4px 0px 0px rgba(0,0,0,0.5);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@layer base {
+  body { @apply bg-poke-darker text-white font-sans antialiased; }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer components {
+  /* O Estilo de Botão Neo-Brutalista */
+  .btn-neo {
+    @apply border-2 border-gray-950 shadow-neo active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all font-black uppercase tracking-wider;
+  }
+
+  /* Textura de Papel de Pokédex */
+  .pokedex-paper {
+    background-color: #fdf6e3;
+    background-image: radial-gradient(#d3cbb7 0.5px, transparent 0.5px);
+    background-size: 20px 20px;
+    color: #333;
+  }
+  .card-pokedex {
+    @apply bg-gray-800 border-4 border-gray-950 rounded-3xl p-6 shadow-neo transition-all hover:-translate-y-1;
+  }
+
+  /* Faz com que todos os botões primários sigam o padrão Neo */
+  .btn-poke {
+    @apply border-2 border-gray-950 shadow-neo active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all font-black uppercase tracking-wider px-6 py-3;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  .bg-pokemon-pattern {
+    background-color: var(--color-poke-darker);
+    background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 2px, transparent 2px, transparent 12px);
+  }
 }
