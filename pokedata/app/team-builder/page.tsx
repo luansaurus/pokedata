@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Header from "../../components/Header";
 import { supabase } from "../../lib/supabase";
-import { Gamepad2, Dices, Save, Swords, PenLine, Plus, Trash2, ArrowLeft, Loader2, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Gamepad2, Dices, Save, Swords, PenLine, Plus, Trash2, ArrowLeft, Loader2, AlertTriangle, CheckCircle2, Sparkles, Palette, AlignLeft, ChevronDown } from "lucide-react";
 import { useUser } from "../../contexts/UserContext";
 
 import TeamSlot from "../../components/team-builder/TeamSlot";
@@ -13,6 +13,24 @@ import TeamRandomizerModal from "../../components/team-builder/TeamRandomizerMod
 import TeamAnalysis from "../../components/team-builder/TeamAnalysis";
 
 interface GameInfo { id: number; api_name: string; title: string; }
+
+const NATURES = [
+  { name: "Hardy", plus: "none", minus: "none" }, { name: "Docile", plus: "none", minus: "none" },
+  { name: "Serious", plus: "none", minus: "none" }, { name: "Bashful", plus: "none", minus: "none" }, { name: "Quirky", plus: "none", minus: "none" },
+  { name: "Lonely", plus: "atk", minus: "def" }, { name: "Brave", plus: "atk", minus: "spe" }, { name: "Adamant", plus: "atk", minus: "spa" }, { name: "Naughty", plus: "atk", minus: "spd" },
+  { name: "Bold", plus: "def", minus: "atk" }, { name: "Relaxed", plus: "def", minus: "spe" }, { name: "Impish", plus: "def", minus: "spa" }, { name: "Lax", plus: "def", minus: "spd" },
+  { name: "Modest", plus: "spa", minus: "atk" }, { name: "Mild", plus: "spa", minus: "def" }, { name: "Quiet", plus: "spa", minus: "spe" }, { name: "Rash", plus: "spa", minus: "spd" },
+  { name: "Calm", plus: "spd", minus: "atk" }, { name: "Gentle", plus: "spd", minus: "def" }, { name: "Sassy", plus: "spd", minus: "spe" }, { name: "Careful", plus: "spd", minus: "spa" },
+  { name: "Timid", plus: "spe", minus: "atk" }, { name: "Hasty", plus: "spe", minus: "def" }, { name: "Jolly", plus: "spe", minus: "spa" }, { name: "Naive", plus: "spe", minus: "spd" }
+];
+
+const TYPE_COLORS: Record<string, string> = {
+  normal: "#A8A77A", fire: "#EE8130", water: "#6390F0", electric: "#F7D02C",
+  grass: "#7AC74C", ice: "#96D9D6", fighting: "#C22E28", poison: "#A33EA1",
+  ground: "#E2BF65", flying: "#A98FF3", psychic: "#F95587", bug: "#A6B91A",
+  rock: "#B6A136", ghost: "#735797", dragon: "#6F35FC", dark: "#705848",
+  steel: "#B7B7CE", fairy: "#D685AD"
+};
 
 export default function TeamBuilderPage() {
   const { profile } = useUser();
@@ -25,8 +43,14 @@ export default function TeamBuilderPage() {
   const [dbGames, setDbGames] = useState<GameInfo[]>([]);
   const [selectedFormat, setSelectedFormat] = useState<string>("");
   const [teamName, setTeamName] = useState("Meu Time Competitivo");
+  const [teamDescription, setTeamDescription] = useState("");
+  const [themeColor, setThemeColor] = useState("normal");
   const [isFormatLoaded, setIsFormatLoaded] = useState(false);
   const [teamMembers, setTeamMembers] = useState<any[]>([null, null, null, null, null, null]);
+
+  // Estados dos Menus Customizados
+  const [isThemeDropdownOpen, setIsThemeDropdownOpen] = useState(false);
+  const [isFormatDropdownOpen, setIsFormatDropdownOpen] = useState(false);
 
   const [activeSlotIndex, setActiveSlotIndex] = useState<number | null>(null);
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
@@ -49,28 +73,23 @@ export default function TeamBuilderPage() {
       const { data, error } = await supabase
         .from("teams")
         .select(`
-  id, name, format,
-  team_pokemon (
-    id, level, nature, is_shiny, active_form, ability_id,
-    ev_hp, ev_atk, ev_def, ev_spa, ev_spd, ev_spe,
-    iv_hp, iv_atk, iv_def, iv_spa, iv_spd, iv_spe,
-    team_pokemon_moves ( 
-      slot, 
-      move:move_id ( 
-        id, name, effect_short, effect_full,  power, accuracy, pp, damage_class, 
-        type ( name, color, icon ) 
-      ) 
-    ),
-    ability:ability_id ( id, name ),
-    pokemon:pokemon_id ( 
-      id, name, sprite_default, sprite_shiny, has_mega, has_gmax,
-      base_hp, base_atk, base_def, base_spa, base_spd, base_spe,
-      pokemon_type ( type ( name ) )
-    )
-  )
-`)
+          id, name, format, theme_color, description,
+          team_pokemon (
+            id, level, nature, is_shiny, active_form, ability_id, created_at,
+            ev_hp, ev_atk, ev_def, ev_spa, ev_spd, ev_spe,
+            iv_hp, iv_atk, iv_def, iv_spa, iv_spd, iv_spe,
+            team_pokemon_moves ( slot, move:move_id ( id, name, effect_short, power, accuracy, pp, damage_class, type ( name, color, icon ) ) ),
+            ability:ability_id ( id, name, effect_short ),
+            pokemon:pokemon_id ( 
+              id, name, sprite_default, sprite_shiny, has_mega, has_gmax,
+              base_hp, base_atk, base_def, base_spa, base_spd, base_spe,
+              pokemon_type ( type ( name ) )
+            )
+          )
+        `)
         .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .order("created_at", { foreignTable: "team_pokemon", ascending: true });
 
       if (error) console.error("Erro ao buscar times:", error);
       else if (data) setUserTeams(data);
@@ -94,33 +113,32 @@ export default function TeamBuilderPage() {
     fetchGames();
   }, []);
 
-  // --- FUNÇÃO NUCLEAR: SALVA UM POKÉMON INDIVIDUALMENTE NO BANCO ---
   const syncSinglePokemonToDB = async (pokeToSave: any, tId: string) => {
+    const finalEvs = pokeToSave.build?.evs || pokeToSave.evs || pokeToSave;
+    const finalIvs = pokeToSave.build?.ivs || pokeToSave.ivs || pokeToSave;
+    const finalMoves = pokeToSave.build?.moves || pokeToSave.moves || [];
+    
+    let natureString = "Hardy";
+    const sourceNature = pokeToSave.build?.nature || pokeToSave.nature;
+    if (typeof sourceNature === 'object') natureString = sourceNature.name;
+    else if (typeof sourceNature === 'string') natureString = sourceNature;
+
     const payload = {
       team_id: tId,
       pokemon_id: pokeToSave.pokemon_id,
-      level: pokeToSave.level || 50,
-      nature: typeof pokeToSave.nature === 'object' ? pokeToSave.nature.name : (pokeToSave.nature || 'Hardy'),
-      is_shiny: pokeToSave.is_shiny || false,
-      active_form: pokeToSave.build?.activeForm || pokeToSave.active_form || 'base',
+      level: pokeToSave.build?.level ?? pokeToSave.level ?? 50,
+      nature: natureString,
+      is_shiny: pokeToSave.build?.isShiny ?? pokeToSave.is_shiny ?? false,
+      active_form: pokeToSave.build?.activeForm ?? pokeToSave.active_form ?? 'base',
       ability_id: pokeToSave.ability?.id || pokeToSave.ability_id || null, 
-      ev_hp: pokeToSave.ev_hp ?? pokeToSave.evs?.hp ?? 0, 
-      ev_atk: pokeToSave.ev_atk ?? pokeToSave.evs?.atk ?? 0, 
-      ev_def: pokeToSave.ev_def ?? pokeToSave.evs?.def ?? 0, 
-      ev_spa: pokeToSave.ev_spa ?? pokeToSave.evs?.spa ?? 0, 
-      ev_spd: pokeToSave.ev_spd ?? pokeToSave.evs?.spd ?? 0, 
-      ev_spe: pokeToSave.ev_spe ?? pokeToSave.evs?.spe ?? 0,
-      iv_hp: pokeToSave.iv_hp ?? pokeToSave.ivs?.hp ?? 31, 
-      iv_atk: pokeToSave.iv_atk ?? pokeToSave.ivs?.atk ?? 31, 
-      iv_def: pokeToSave.iv_def ?? pokeToSave.ivs?.def ?? 31, 
-      iv_spa: pokeToSave.iv_spa ?? pokeToSave.ivs?.spa ?? 31, 
-      iv_spd: pokeToSave.iv_spd ?? pokeToSave.ivs?.spd ?? 31, 
-      iv_spe: pokeToSave.iv_spe ?? pokeToSave.ivs?.spe ?? 31
+      ev_hp: finalEvs.hp ?? finalEvs.ev_hp ?? 0, ev_atk: finalEvs.atk ?? finalEvs.ev_atk ?? 0, ev_def: finalEvs.def ?? finalEvs.ev_def ?? 0, 
+      ev_spa: finalEvs.spa ?? finalEvs.ev_spa ?? 0, ev_spd: finalEvs.spd ?? finalEvs.ev_spd ?? 0, ev_spe: finalEvs.spe ?? finalEvs.ev_spe ?? 0,
+      iv_hp: finalIvs.hp ?? finalIvs.iv_hp ?? 31, iv_atk: finalIvs.atk ?? finalIvs.iv_atk ?? 31, iv_def: finalIvs.def ?? finalIvs.iv_def ?? 31, 
+      iv_spa: finalIvs.spa ?? finalIvs.iv_spa ?? 31, iv_spd: finalIvs.spd ?? finalIvs.iv_spd ?? 31, iv_spe: finalIvs.spe ?? finalIvs.iv_spe ?? 31
     };
 
     let teamPokemonId = pokeToSave.id;
 
-    // Se já tem ID, faz UPDATE. Se não, INSERT e pega o ID gerado.
     if (teamPokemonId) {
       const { error } = await supabase.from('team_pokemon').update(payload).eq('id', teamPokemonId);
       if (error) throw error;
@@ -128,14 +146,13 @@ export default function TeamBuilderPage() {
       const { data, error } = await supabase.from('team_pokemon').insert(payload).select().single();
       if (error) throw error;
       teamPokemonId = data.id;
-      pokeToSave.id = teamPokemonId; // Salva o ID localmente!
+      pokeToSave.id = teamPokemonId;
     }
 
-    // Gerencia os Golpes (Deleta os antigos e insere os novos baseados nos slots)
     await supabase.from('team_pokemon_moves').delete().eq('team_pokemon_id', teamPokemonId);
     
     const movesToInsert: any[] = [];
-    pokeToSave.moves?.forEach((move: any, moveIdx: number) => {
+    finalMoves.forEach((move: any, moveIdx: number) => {
         const moveId = typeof move === 'object' ? (move?.id || move?.move_id) : move;
         if (moveId) {
             movesToInsert.push({ team_pokemon_id: teamPokemonId, move_id: moveId, slot: moveIdx + 1 });
@@ -150,7 +167,6 @@ export default function TeamBuilderPage() {
     return pokeToSave;
   };
 
-  // --- BOTÃO DE SALVAR GERAL (CABECALHO) ---
   const handleSaveTeam = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return showNotification("Você precisa estar logado para salvar.", "error");
@@ -159,30 +175,42 @@ export default function TeamBuilderPage() {
     try {
       let teamId = currentTeamId;
 
-      // Cria ou Atualiza o Título do Time
+      const teamPayload = { 
+        name: teamName, 
+        format: selectedFormat, 
+        theme_color: themeColor,
+        description: teamDescription,
+        updated_at: new Date().toISOString() 
+      };
+
       if (teamId) {
-        await supabase.from('teams').update({ name: teamName, format: selectedFormat, updated_at: new Date().toISOString() }).eq('id', teamId);
+        await supabase.from('teams').update(teamPayload).eq('id', teamId);
       } else {
-        const { data, error } = await supabase.from('teams').insert({ user_id: user.id, name: teamName, format: selectedFormat }).select().single();
+        const { data, error } = await supabase.from('teams').insert({ user_id: user.id, ...teamPayload }).select().single();
         if (error) throw error;
         teamId = data.id;
         setCurrentTeamId(data.id);
       }
 
-      // Passa garantindo que todos os Pokémon adicionados recebam um "Save" individual 
       const validMembers = teamMembers.filter((m) => m !== null);
       const updatedMembers = await Promise.all(
         validMembers.map(m => syncSinglePokemonToDB(m, teamId!))
       );
 
-      // Re-injeta os membros salvos no array principal para garantir que possuem ID
+      const keptIds = updatedMembers.map(m => m.id).filter(Boolean);
+      if (keptIds.length > 0) {
+         await supabase.from('team_pokemon').delete().eq('team_id', teamId).not('id', 'in', `(${keptIds.join(',')})`);
+      } else {
+         await supabase.from('team_pokemon').delete().eq('team_id', teamId);
+      }
+
       const newTeamMembers = [...teamMembers];
       updatedMembers.forEach(savedPoke => {
          const idx = newTeamMembers.findIndex(m => m !== null && m.pokemon_id === savedPoke.pokemon_id);
          if (idx !== -1) newTeamMembers[idx] = savedPoke;
       });
+      
       setTeamMembers(newTeamMembers);
-
       showNotification("Equipe salva com sucesso!", "success");
       setViewMode("dashboard");
     } catch (err) {
@@ -203,42 +231,33 @@ export default function TeamBuilderPage() {
     setTeamToDelete(null);
   };
 
-  // --- EDITAR TIME CARREGADO ---
   const handleEditTeam = (team: any) => {
     setCurrentTeamId(team.id);
     setTeamName(team.name);
+    setTeamDescription(team.description || "");
     setSelectedFormat(team.format || dbGames[0]?.api_name);
+    setThemeColor(team.theme_color || "normal");
     
     const loadedMembers: any[] = [null, null, null, null, null, null]; 
     
     team.team_pokemon.forEach((member: any, index: number) => {
       if (index < 6 && member.pokemon) {
         const loadedMoves: any[] = [null, null, null, null];
-        // Dentro de handleEditTeam, ajuste o loadedMoves:
-member.team_pokemon_moves?.forEach((m: any) => {
-  if (m.slot >= 1 && m.slot <= 4 && m.move) {
-     loadedMoves[m.slot - 1] = {
-        id: m.move.id, 
-        name: m.move.name, 
-        damage_class: m.move.damage_class, 
-        power: m.move.power,             
-        accuracy: m.move.accuracy,       
-        pp: m.move.pp,                   
-        effect_short: m.move.effect_short,   
-        effect_full: m.move.effect_full, 
-        type: {                          
-            name: m.move.type?.name,
-            color: m.move.type?.color,
-            icon: m.move.type?.icon
-        }
-     };
-  }
-});
+        member.team_pokemon_moves?.forEach((m: any) => {
+          if (m.slot >= 1 && m.slot <= 4 && m.move) {
+             loadedMoves[m.slot - 1] = {
+                id: m.move.id, name: m.move.name, damage_class: m.move.damage_class, 
+                power: m.move.power, accuracy: m.move.accuracy, pp: m.move.pp, effect_short: m.move.effect_short,
+                type: { name: m.move.type?.name, color: m.move.type?.color, icon: m.move.type?.icon }
+             };
+          }
+        });
 
         const mappedTypes = member.pokemon.pokemon_type?.map((pt: any) => pt.type?.name) || [];
+        const natureObj = NATURES.find(n => n.name === member.nature) || { name: member.nature || "Hardy", plus: "none", minus: "none" };
 
         loadedMembers[index] = {
-          id: member.id, // O ID CRÍTICO DO BANCO DE DADOS
+          id: member.id,
           pokemon_id: member.pokemon.id,
           name: member.pokemon.name,
           sprite_default: member.pokemon.sprite_default,
@@ -250,15 +269,18 @@ member.team_pokemon_moves?.forEach((m: any) => {
           types: mappedTypes,
           is_shiny: member.is_shiny,
           active_form: member.active_form,
-          build: { activeForm: member.active_form },
-          moves: loadedMoves,
-          ability: member.ability ? { id: member.ability.id, name: member.ability.name } : null,
-          nature: member.nature,
+          ability: member.ability ? { id: member.ability.id, name: member.ability.name, effect_short: member.ability.effect_short } : null,
+          ability_id: member.ability_id,
+          nature: natureObj,
           level: member.level,
+          moves: loadedMoves,
           ev_hp: member.ev_hp, ev_atk: member.ev_atk, ev_def: member.ev_def, ev_spa: member.ev_spa, ev_spd: member.ev_spd, ev_spe: member.ev_spe,
           iv_hp: member.iv_hp, iv_atk: member.iv_atk, iv_def: member.iv_def, iv_spa: member.iv_spa, iv_spd: member.iv_spd, iv_spe: member.iv_spe,
-          evs: { hp: member.ev_hp, atk: member.ev_atk, def: member.ev_def, spa: member.ev_spa, spd: member.ev_spd, spe: member.ev_spe },
-          ivs: { hp: member.iv_hp, atk: member.iv_atk, def: member.iv_def, spa: member.iv_spa, spd: member.iv_spd, spe: member.iv_spe }
+          build: { 
+            activeForm: member.active_form, isShiny: member.is_shiny, level: member.level, nature: natureObj, moves: loadedMoves,
+            evs: { hp: member.ev_hp, atk: member.ev_atk, def: member.ev_def, spa: member.ev_spa, spd: member.ev_spd, spe: member.ev_spe },
+            ivs: { hp: member.iv_hp, atk: member.iv_atk, def: member.iv_def, spa: member.iv_spa, spd: member.iv_spd, spe: member.iv_spe }
+          }
         };
       }
     });
@@ -270,6 +292,8 @@ member.team_pokemon_moves?.forEach((m: any) => {
   const handleCreateNewTeam = () => {
     setCurrentTeamId(null);
     setTeamName("Novo Time");
+    setTeamDescription("");
+    setThemeColor("normal");
     setTeamMembers([null, null, null, null, null, null]);
     setViewMode("editor");
   };
@@ -285,16 +309,12 @@ member.team_pokemon_moves?.forEach((m: any) => {
     else setIsEditorOpen(true);
   };
 
-  // --- REMOVER POKÉMON AGORA DELETA NO BANCO ---
   const handleRemovePokemon = async (index: number, e: React.MouseEvent) => {
     e.stopPropagation();
     const pokeToRemove = teamMembers[index];
-    
-    // Se o Pokémon tem ID, significa que ele está salvo no banco. Apaga de lá!
     if (pokeToRemove?.id) {
         await supabase.from('team_pokemon').delete().eq('id', pokeToRemove.id);
     }
-
     const newTeam = [...teamMembers];
     newTeam[index] = null;
     setTeamMembers(newTeam);
@@ -304,33 +324,23 @@ member.team_pokemon_moves?.forEach((m: any) => {
     if (activeSlotIndex === null) return;
     const newTeam = [...teamMembers];
     newTeam[activeSlotIndex] = {
-      // Nota: id ficará vazio até salvar, o que aciona INSERT depois
-      pokemon_id: pokemon.id,
-      name: pokemon.name,
-      sprite_default: pokemon.sprite_default,
-      sprite_shiny: pokemon.sprite_shiny,
-      has_mega: pokemon.has_mega,
-      has_gmax: pokemon.has_gmax,
+      pokemon_id: pokemon.id, name: pokemon.name,
+      sprite_default: pokemon.sprite_default, sprite_shiny: pokemon.sprite_shiny,
+      has_mega: pokemon.has_mega, has_gmax: pokemon.has_gmax,
       base_hp: pokemon.base_hp, base_atk: pokemon.base_atk, base_def: pokemon.base_def,
       base_spa: pokemon.base_spa, base_spd: pokemon.base_spd, base_spe: pokemon.base_spe,
       types: pokemon.pokemon_type?.map((pt: any) => pt.type?.name) || pokemon.types || [],
-      is_shiny: false,
-      active_form: "base",
-      moves: [null, null, null, null],
-      ability: null,
-      nature: "Hardy",
-      item: null,
-      tera_type: null,
-      level: 50,
-      ev_hp: 0, ev_atk: 0, ev_def: 0, ev_spa: 0, ev_spd: 0, ev_spe: 0,
-      iv_hp: 31, iv_atk: 31, iv_def: 31, iv_spa: 31, iv_spd: 31, iv_spe: 31,
-      evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
-      ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }
+      is_shiny: false, active_form: "base", moves: [null, null, null, null],
+      ability: null, nature: NATURES[0], item: null, tera_type: null, level: 50,
+      evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+      build: { activeForm: "base", isShiny: false, level: 50, nature: NATURES[0], moves: [null, null, null, null], evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 } }
     };
     setTeamMembers(newTeam);
     setIsSelectorOpen(false);
     setActiveSlotIndex(null);
   };
+
+  const selectedGameObj = dbGames.find(g => g.api_name === selectedFormat);
 
   return (
     <div className="min-h-screen bg-gray-900 text-white pb-10 relative">
@@ -341,6 +351,14 @@ member.team_pokemon_moves?.forEach((m: any) => {
           {notification.type === 'error' ? <AlertTriangle size={20} /> : <CheckCircle2 size={20} />}
           <span className="font-bold">{notification.message}</span>
         </div>
+      )}
+
+      {/* Camada invisível para fechar os dropdowns ao clicar fora */}
+      {(isThemeDropdownOpen || isFormatDropdownOpen) && (
+        <div 
+          className="fixed inset-0 z-30" 
+          onClick={() => { setIsThemeDropdownOpen(false); setIsFormatDropdownOpen(false); }} 
+        />
       )}
 
       {teamToDelete && (
@@ -382,25 +400,38 @@ member.team_pokemon_moves?.forEach((m: any) => {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                 {userTeams.map(team => (
-                  <div key={team.id} className="bg-gray-800 border border-gray-700 hover:border-blue-500 rounded-2xl p-5 shadow-lg transition-all group cursor-pointer" onClick={() => handleEditTeam(team)}>
-                    <div className="flex justify-between items-start mb-4">
+                  <div 
+                    key={team.id} 
+                    className="bg-gray-800 border-4 rounded-3xl p-5 shadow-lg transition-all group cursor-pointer hover:-translate-y-1 relative overflow-hidden" 
+                    style={{ borderColor: TYPE_COLORS[team.theme_color || 'normal'] }} 
+                    onClick={() => handleEditTeam(team)}
+                  >
+                    <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ backgroundColor: TYPE_COLORS[team.theme_color || 'normal'] }} />
+                    
+                    <div className="flex justify-between items-start mb-4 relative z-10">
                       <div>
                         <h3 className="font-bold text-lg text-white group-hover:text-blue-400 transition-colors">{team.name}</h3>
-                        <span className="text-xs font-mono bg-gray-900 px-2 py-1 rounded text-gray-400 mt-1 inline-block capitalize">{team.format ? team.format.replace(/-/g, " ") : "Formato Livre"}</span>
+                        <span className="text-xs font-mono bg-gray-950 px-2 py-1 rounded text-gray-300 mt-1 inline-block capitalize border border-gray-700">{team.format ? team.format.replace(/-/g, " ") : "Formato Livre"}</span>
                       </div>
-                      <button className="text-gray-500 hover:text-red-500 p-1.5 bg-gray-900 hover:bg-red-500/20 rounded-lg transition-colors" onClick={(e) => { e.stopPropagation(); setTeamToDelete(team.id); }}>
+                      <button className="text-gray-500 hover:text-red-500 p-1.5 bg-gray-900 hover:bg-red-500/20 rounded-lg transition-colors border border-gray-700" onClick={(e) => { e.stopPropagation(); setTeamToDelete(team.id); }}>
                         <Trash2 size={16} />
                       </button>
                     </div>
                     
-                    <div className="bg-gray-900/50 rounded-xl p-3 grid grid-cols-6 gap-2 h-16 items-center">
+                    {team.description && (
+                       <p className="text-xs text-gray-400 mb-4 line-clamp-2 italic relative z-10 bg-gray-900/50 p-2 rounded-lg border border-gray-700/50">"{team.description}"</p>
+                    )}
+
+                    <div className="bg-gray-900/80 rounded-xl p-3 grid grid-cols-6 gap-2 h-16 items-center relative z-10 border border-gray-700">
                       {[0, 1, 2, 3, 4, 5].map(i => {
                         const member = team.team_pokemon[i];
                         return (
-                          <div key={i} className="aspect-square bg-gray-800 rounded-lg flex items-center justify-center border border-gray-700/50 relative">
-                            {member?.is_shiny && <span className="absolute top-0.5 right-0.5 text-[8px]">✨</span>}
+                          <div key={i} className="aspect-square bg-gray-800 rounded-lg flex items-center justify-center border border-gray-700/50 relative overflow-hidden">
+                            {member && <Sparkles size={10} className={`absolute top-1 right-1 z-10 ${member.is_shiny ? "text-yellow-400" : "text-gray-600 opacity-30"}`} fill={member.is_shiny ? "currentColor" : "none"} />}
+                            {member?.active_form === 'mega' && <img src="https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png" className="absolute top-1 left-1 w-3.5 h-3.5 opacity-90 drop-shadow-md z-10" alt="Mega" />}
+                            
                             {member?.pokemon?.sprite_default ? (
-                              <img src={member.is_shiny ? (member.pokemon.sprite_shiny || member.pokemon.sprite_default) : member.pokemon.sprite_default} alt="Sprite" className="w-full h-full object-contain rendering-pixelated" />
+                              <img src={member.is_shiny ? (member.pokemon.sprite_shiny || member.pokemon.sprite_default) : member.pokemon.sprite_default} alt="Sprite" className="w-full h-full object-contain rendering-pixelated drop-shadow-md" />
                             ) : (<span className="text-gray-600 text-[10px]">+</span>)}
                           </div>
                         );
@@ -413,31 +444,106 @@ member.team_pokemon_moves?.forEach((m: any) => {
           </>
         ) : (
           <>
-            <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4 border-b border-gray-800 pb-6">
-              <div className="flex-1">
-                <button onClick={() => setViewMode("dashboard")} className="text-gray-400 hover:text-white flex items-center gap-2 mb-4 text-sm font-bold transition-colors">
+            <div className="flex flex-col lg:flex-row lg:items-start justify-between mb-8 gap-6 border-b border-gray-800 pb-6 bg-gray-800/30 p-6 rounded-3xl border shadow-lg">
+              
+              <div className="flex-1 w-full flex flex-col gap-4">
+                <button onClick={() => setViewMode("dashboard")} className="text-gray-400 hover:text-white flex items-center gap-2 text-sm font-bold transition-colors w-max bg-gray-900 px-3 py-1.5 rounded-lg border border-gray-700">
                   <ArrowLeft size={16} /> Voltar aos Times
                 </button>
-                <div className="flex items-center gap-2 mt-2">
-                  <PenLine size={16} className="text-gray-500" />
-                  <input type="text" value={teamName} onChange={(e) => setTeamName(e.target.value)} className="bg-transparent text-3xl font-bold text-gray-300 focus:outline-none focus:text-white border-b border-transparent focus:border-blue-500 transition-colors placeholder-gray-600 w-full max-w-sm" placeholder="Nome do Time..." />
+                
+                <div className="flex flex-col gap-3 w-full max-w-2xl">
+                  <div className="flex items-center gap-3 bg-gray-900 border border-gray-700 rounded-xl px-4 py-2 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 transition-all shadow-inner">
+                    <PenLine size={20} className="text-gray-500 shrink-0" />
+                    <input 
+                      type="text" 
+                      value={teamName} 
+                      onChange={(e) => setTeamName(e.target.value)} 
+                      className="bg-transparent text-2xl sm:text-3xl font-black text-white w-full outline-none placeholder-gray-600" 
+                      placeholder="Digite o Nome do Time..." 
+                    />
+                  </div>
+                  
+                  <div className="flex items-start gap-3 bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 transition-all shadow-inner">
+                    <AlignLeft size={20} className="text-gray-500 mt-0.5 shrink-0" />
+                    <textarea 
+                      value={teamDescription} 
+                      onChange={(e) => setTeamDescription(e.target.value)} 
+                      className="bg-transparent text-sm text-gray-300 w-full outline-none placeholder-gray-600 resize-none h-16 custom-scrollbar leading-relaxed" 
+                      placeholder="Adicione anotações, estratégias ou detalhes do time... (Opcional)" 
+                    />
+                  </div>
                 </div>
               </div>
               
-              <div className="flex items-center gap-3 flex-wrap">
-                {isFormatLoaded && (
-                  <div className="bg-blue-900/20 border border-blue-500/30 p-1.5 rounded-xl shadow-lg flex items-center gap-2">
-                    <div className="bg-blue-500/20 p-2 rounded-lg text-blue-400"><Gamepad2 size={20} /></div>
-                    <select className="bg-transparent text-blue-300 font-bold focus:outline-none px-2 py-1 pr-6 cursor-pointer text-sm outline-none" value={selectedFormat} onChange={(e) => handleFormatChange(e.target.value)}>
-                      {dbGames.map(game => (
-                        <option key={game.api_name} value={game.api_name} className="bg-gray-900 text-white">Formato: {game.title}</option>
-                      ))}
-                    </select>
+              <div className="flex flex-col items-start lg:items-end gap-3 w-full lg:w-auto shrink-0 mt-4 lg:mt-12">
+                <div className="flex flex-wrap items-center gap-3 w-full justify-start lg:justify-end">
+                  
+                  {/* DROPDOWN CUSTOMIZADO: TEMA/COR */}
+                  <div className="relative z-40">
+                    <button 
+                      onClick={() => { setIsThemeDropdownOpen(!isThemeDropdownOpen); setIsFormatDropdownOpen(false); }}
+                      className="flex items-center bg-gray-900 border border-gray-700 hover:border-gray-500 rounded-xl px-4 py-2.5 shadow-inner transition-all w-40 justify-between"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Palette size={16} className="text-gray-500" />
+                        <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: TYPE_COLORS[themeColor] }} />
+                        <span className="text-sm font-bold text-white capitalize">{themeColor}</span>
+                      </div>
+                      <ChevronDown size={14} className="text-gray-500" />
+                    </button>
+
+                    {isThemeDropdownOpen && (
+                      <div className="absolute top-full left-0 mt-2 w-64 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl p-2 grid grid-cols-2 gap-1 animate-fade-in origin-top-left">
+                        {Object.keys(TYPE_COLORS).map(type => (
+                          <button 
+                            key={type} 
+                            onClick={() => { setThemeColor(type); setIsThemeDropdownOpen(false); }}
+                            className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${themeColor === type ? "bg-gray-800 ring-1 ring-gray-600" : "hover:bg-gray-800"}`}
+                          >
+                            <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: TYPE_COLORS[type] }} />
+                            <span className="text-xs font-bold text-gray-300 capitalize">{type}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                )}
-                <button onClick={handleSaveTeam} className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl font-bold transition-colors shadow-lg flex items-center gap-2">
-                  <Save size={18} /> Salvar Time
-                </button>
+
+                  {/* DROPDOWN CUSTOMIZADO: FORMATO */}
+                  {isFormatLoaded && (
+                    <div className="relative z-40">
+                      <button 
+                        onClick={() => { setIsFormatDropdownOpen(!isFormatDropdownOpen); setIsThemeDropdownOpen(false); }}
+                        className="flex items-center bg-blue-900/20 hover:bg-blue-900/40 border border-blue-500/30 hover:border-blue-500/50 rounded-xl px-4 py-2.5 shadow-inner transition-all gap-3"
+                      >
+                        <Gamepad2 size={18} className="text-blue-400" />
+                        <span className="text-sm font-bold text-blue-300 truncate max-w-[150px]">
+                          {selectedGameObj?.title || "Selecionar Formato"}
+                        </span>
+                        <ChevronDown size={14} className="text-blue-400/50" />
+                      </button>
+
+                      {isFormatDropdownOpen && (
+                        <div className="absolute top-full right-0 mt-2 w-72 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl p-2 max-h-72 overflow-y-auto custom-scrollbar animate-fade-in origin-top-right">
+                          <div className="text-xs font-bold text-gray-500 px-3 py-2 uppercase tracking-wider">Formatos e Jogos</div>
+                          {dbGames.map(game => (
+                            <button 
+                              key={game.api_name} 
+                              onClick={() => { handleFormatChange(game.api_name); setIsFormatDropdownOpen(false); }}
+                              className={`w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors mb-1 ${selectedFormat === game.api_name ? "bg-blue-600 text-white font-bold" : "text-gray-300 hover:bg-gray-800"}`}
+                            >
+                              {game.title}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Botão Salvar Principal */}
+                  <button onClick={handleSaveTeam} className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2.5 rounded-xl font-black transition-colors shadow-[0_0_15px_rgba(37,99,235,0.3)] hover:shadow-[0_0_20px_rgba(37,99,235,0.5)] flex items-center gap-2 w-full lg:w-auto justify-center">
+                    <Save size={18} /> Salvar Time
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -452,7 +558,7 @@ member.team_pokemon_moves?.forEach((m: any) => {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-3 sm:grid-cols-3 gap-4">
                   {teamMembers.map((member, index) => (
                     <div 
                       key={index} 
@@ -466,12 +572,20 @@ member.team_pokemon_moves?.forEach((m: any) => {
                           onEdit={() => handleSlotClick(index)}
                           onRemove={(e: any) => handleRemovePokemon(index, e)}
                           onUpdate={async (updated: any) => {
-                            // Se for uma alteração rápida (Shiny, Mega), atualiza local.
-                            // Se quiser salvar direto no banco as alterações de botão na interface:
-                            // if (currentTeamId) updated = await syncSinglePokemonToDB(updated, currentTeamId);
-                            const newTeam = [...teamMembers];
-                            newTeam[index] = updated;
-                            setTeamMembers(newTeam);
+                            const optimisticTeam = [...teamMembers];
+                            optimisticTeam[index] = updated;
+                            setTeamMembers(optimisticTeam);
+
+                            if (currentTeamId) {
+                               try {
+                                   const savedPoke = await syncSinglePokemonToDB(updated, currentTeamId);
+                                   setTeamMembers(prev => {
+                                      const newTeam = [...prev];
+                                      newTeam[index] = savedPoke;
+                                      return newTeam;
+                                   });
+                               } catch(e) { console.error(e); }
+                            }
                           }}
                         />
                       ) : (
@@ -502,11 +616,16 @@ member.team_pokemon_moves?.forEach((m: any) => {
                 onSave={async (updatedPokemon: any) => { 
                     let tId = currentTeamId;
                     
-                    // Se o time for novo e a pessoa abrir o Modal pra editar, a gente Auto-salva o cabeçalho do time!
                     if (!tId) {
                        const { data: { user } } = await supabase.auth.getUser();
+                       const teamPayload = { 
+                          name: teamName, 
+                          format: selectedFormat, 
+                          theme_color: themeColor,
+                          description: teamDescription
+                       };
                        const { data, error } = await supabase.from('teams')
-                          .insert({ user_id: user?.id, name: teamName, format: selectedFormat })
+                          .insert({ user_id: user?.id, ...teamPayload })
                           .select().single();
                        if (!error && data) {
                           tId = data.id;
@@ -514,14 +633,12 @@ member.team_pokemon_moves?.forEach((m: any) => {
                        }
                     }
 
-                    // Salva O POKÉMON no banco e atualiza a interface
                     if (tId) {
                       const savedPoke = await syncSinglePokemonToDB(updatedPokemon, tId);
                       const newTeam = [...teamMembers];
                       newTeam[activeSlotIndex!] = savedPoke;
                       setTeamMembers(newTeam);
                     } else {
-                      // Fallback se algo bizarro acontecer
                       const newTeam = [...teamMembers];
                       newTeam[activeSlotIndex!] = updatedPokemon;
                       setTeamMembers(newTeam);

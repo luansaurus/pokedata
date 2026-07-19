@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
-import { Loader2, ShieldAlert, Database, Swords, Package } from "lucide-react";
+import { Loader2, ShieldAlert, Database, Swords, Package, Zap } from "lucide-react";
 import Header from "../../components/Header";
 
 export default function AdminPanelPage() {
@@ -23,9 +23,16 @@ export default function AdminPanelPage() {
   const [itemProgress, setItemProgress] = useState(0);
   const [isItemRunning, setIsItemRunning] = useState(false);
   const [itemLog, setItemLog] = useState<string[]>([]);
-const [isDexRunning, setIsDexRunning] = useState(false);
-const [dexProgress, setDexProgress] = useState(0);
-const [dexLog, setDexLog] = useState<string[]>([]);
+
+  const [isDexRunning, setIsDexRunning] = useState(false);
+  const [dexProgress, setDexProgress] = useState(0);
+  const [dexLog, setDexLog] = useState<string[]>([]);
+
+  // NOVOS ESTADOS PARA HABILIDADES
+  const [abilityProgress, setAbilityProgress] = useState(0);
+  const [isAbilityRunning, setIsAbilityRunning] = useState(false);
+  const [abilityLog, setAbilityLog] = useState<string[]>([]);
+  const [totalAbilitiesCount, setTotalAbilitiesCount] = useState(307);
 
   useEffect(() => {
     const checkAdmin = async () => {
@@ -40,66 +47,61 @@ const [dexLog, setDexLog] = useState<string[]>([]);
   const addPokeLog = (msg: string) => setPokeLog(prev => [msg, ...prev]);
   const addMoveLog = (msg: string) => setMoveLog(prev => [msg, ...prev]);
   const addItemLog = (msg: string) => setItemLog(prev => [msg, ...prev]);
+  const addAbilityLog = (msg: string) => setAbilityLog(prev => [msg, ...prev]);
 
-const runPokedexSync = async () => {
-  setIsDexRunning(true);
-  setDexLog(["Iniciando a carga global de Pokédexes..."]);
-  setDexProgress(0);
-  
-  try {
-    // 1. Busca todas as Pokédexes cadastradas na tabela de referência
-    const { data: dexes, error } = await supabase.from("game_pokedexes").select("id, pokedex_api_id, name");
-    if (error) throw error;
+  const runPokedexSync = async () => {
+    setIsDexRunning(true);
+    setDexLog(["Iniciando a carga global de Pokédexes..."]);
+    setDexProgress(0);
     
-    if (!dexes || dexes.length === 0) {
-      setDexLog(["⚠️ Nenhuma Pokédex cadastrada no banco. Popule a tabela game_pokedexes primeiro."]);
-      return;
-    }
-    
-    setDexLog(prev => [`Encontradas ${dexes.length} Pokédexes. Iniciando sincronização...`, ...prev]);
-
-    for (let i = 0; i < dexes.length; i++) {
-      const dex = dexes[i];
-      setDexLog(prev => [`Sincronizando: ${dex.name} (ID: ${dex.pokedex_api_id})...`, ...prev]);
-
-      // 2. Busca na PokéAPI
-      const res = await fetch(`https://pokeapi.co/api/v2/pokedex/${dex.pokedex_api_id}/`);
-      if (!res.ok) throw new Error(`Falha ao buscar Pokédex ${dex.pokedex_api_id}`);
+    try {
+      const { data: dexes, error } = await supabase.from("game_pokedexes").select("id, pokedex_api_id, name");
+      if (error) throw error;
       
-      const data = await res.json();
+      if (!dexes || dexes.length === 0) {
+        setDexLog(["⚠️ Nenhuma Pokédex cadastrada no banco. Popule a tabela game_pokedexes primeiro."]);
+        return;
+      }
+      
+      setDexLog(prev => [`Encontradas ${dexes.length} Pokédexes. Iniciando sincronização...`, ...prev]);
 
-      // 3. Extrai e formata as relações (PokedexID -> PokemonID)
-      const relations = data.pokemon_entries.map((entry: any) => {
-        const urlParts = entry.pokemon_species.url.split("/");
-        const pokeId = parseInt(urlParts[urlParts.length - 2]);
-        return { 
-          pokedex_id: dex.id, 
-          pokemon_id: pokeId,
-          entry_number: entry.entry_number
-        };
-      });
+      for (let i = 0; i < dexes.length; i++) {
+        const dex = dexes[i];
+        setDexLog(prev => [`Sincronizando: ${dex.name} (ID: ${dex.pokedex_api_id})...`, ...prev]);
 
-      // 4. Insere em massa
-      const { error: insertError } = await supabase
-        .from("game_pokedex_pokemon")
-        .upsert(relations, { onConflict: 'pokedex_id,pokemon_id' }); // IMPORTANTE: Define o conflito para não duplicar
+        const res = await fetch(`https://pokeapi.co/api/v2/pokedex/${dex.pokedex_api_id}/`);
+        if (!res.ok) throw new Error(`Falha ao buscar Pokédex ${dex.pokedex_api_id}`);
+        
+        const data = await res.json();
 
-      if (insertError) throw insertError;
+        const relations = data.pokemon_entries.map((entry: any) => {
+          const urlParts = entry.pokemon_species.url.split("/");
+          const pokeId = parseInt(urlParts[urlParts.length - 2]);
+          return { 
+            pokedex_id: dex.id, 
+            pokemon_id: pokeId,
+            entry_number: entry.entry_number
+          };
+        });
 
-      setDexProgress(((i + 1) / dexes.length) * 100);
+        const { error: insertError } = await supabase
+          .from("game_pokedex_pokemon")
+          .upsert(relations, { onConflict: 'pokedex_id,pokemon_id' });
 
-      // Delay de segurança de 500ms para evitar bloqueio da API
-      await new Promise(resolve => setTimeout(resolve, 500));
+        if (insertError) throw insertError;
+
+        setDexProgress(((i + 1) / dexes.length) * 100);
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      
+      setDexLog(prev => ["✅ Sincronização completa de todas as Pokédexes!", ...prev]);
+    } catch (err: any) {
+      setDexLog(prev => [`❌ Erro crítico: ${err.message}`, ...prev]);
+    } finally {
+      setIsDexRunning(false);
     }
-    
-    setDexLog(prev => ["✅ Sincronização completa de todas as Pokédexes!", ...prev]);
-  } catch (err: any) {
-    setDexLog(prev => [`❌ Erro crítico: ${err.message}`, ...prev]);
-  } finally {
-    setIsDexRunning(false);
-  }
-};
-  // CARGA 1: POKÉMON (INCLUINDO GENUS E ARRAY DE JOGOS)
+  };
+
   const runPokemonSync = async () => {
     setIsPokeRunning(true);
     setPokeProgress(0);
@@ -127,7 +129,6 @@ const runPokedexSync = async () => {
           const flavorEntry = specDetail.flavor_text_entries.find((f: any) => f.language.name === "en");
           const pokedexText = flavorEntry ? flavorEntry.flavor_text.replace(/[\n\f\r]/g, " ") : "Sem descrição na Pokédex.";
 
-          // Captura a Categoria (Genus) em Inglês
           const genusEntry = specDetail.genera.find((g: any) => g.language.name === "en");
           const genusText = genusEntry ? genusEntry.genus : null;
 
@@ -136,12 +137,8 @@ const runPokedexSync = async () => {
             const pokeDetail = await resPoke.json();
             const baseStats = pokeDetail.stats.reduce((acc: any, s: any) => {
             const map: Record<string, string> = {
-              'hp': 'base_hp',
-              'attack': 'base_atk',
-              'defense': 'base_def',
-              'special-attack': 'base_spa',
-              'special-defense': 'base_spd',
-              'speed': 'base_spe'
+              'hp': 'base_hp', 'attack': 'base_atk', 'defense': 'base_def',
+              'special-attack': 'base_spa', 'special-defense': 'base_spd', 'speed': 'base_spe'
             };
             if (map[s.stat.name]) acc[map[s.stat.name]] = s.base_stat;
             return acc;
@@ -150,7 +147,6 @@ const runPokedexSync = async () => {
             let formName = "default";
             if (!variety.is_default) formName = pokeDetail.name.replace(`${specDetail.name}-`, "");
 
-            // MAPEAMENTO DE HISTÓRICO DE JOGOS DISPONÍVEIS
             const presentInGames = new Set<string>();
             pokeDetail.game_indices.forEach((g: any) => presentInGames.add(g.version.name));
             pokeDetail.moves.forEach((m: any) => m.version_group_details.forEach((vgd: any) => presentInGames.add(vgd.version_group.name)));
@@ -172,7 +168,7 @@ const runPokedexSync = async () => {
               is_legendary: specDetail.is_legendary,
               is_mythical: specDetail.is_mythical,
               genus: genusText,
-              games: Array.from(presentInGames), // Salva o array de strings com as versões
+              games: Array.from(presentInGames),
               base_hp: baseStats.base_hp || 0,
               base_atk: baseStats.base_atk || 0,
               base_def: baseStats.base_def || 0,
@@ -181,7 +177,6 @@ const runPokedexSync = async () => {
               base_spe: baseStats.base_spe || 0
             });
             
-
             for (const t of pokeDetail.types) {
               const typeObj = dbTypes.find(type => type.name === t.type.name);
               if (typeObj) relationsBatch.push({ pokemon_id: pokeDetail.id, type_id: typeObj.id, slot: t.slot });
@@ -200,7 +195,6 @@ const runPokedexSync = async () => {
     } catch (err: any) { addPokeLog(`❌ Erro: ${err.message}`); } finally { setIsPokeRunning(false); }
   };
 
-  // CARGA 2: MOVES (GOLPES)
   const runMovesSync = async () => {
     setIsMoveRunning(true);
     setMoveProgress(0);
@@ -226,13 +220,8 @@ const runPokedexSync = async () => {
           const resDetail = await fetch(item.url);
           const detail = await resDetail.json();
           
-          // 1. Pega a descrição curta (Short Effect)
           const englishEffect = detail.effect_entries?.find((e: any) => e.language.name === "en");
-          
-          // 2. Pega a descrição de Lore (Flavor Text) - Pegamos a última disponível em inglês
-          const englishFlavor = detail.flavor_text_entries
-            ?.filter((f: any) => f.language.name === "en")
-            ?.pop(); // .pop() pega a última entrada, que geralmente é a da geração mais recente
+          const englishFlavor = detail.flavor_text_entries?.filter((f: any) => f.language.name === "en")?.pop(); 
 
           const matchedType = dbTypes?.find(t => t.name === detail.type.name);
 
@@ -247,7 +236,7 @@ const runPokedexSync = async () => {
             type_id: matchedType ? matchedType.id : null,
             effect_short: englishEffect ? englishEffect.short_effect : null,
             effect: englishEffect ? englishEffect.effect : null,
-            effect_full: englishFlavor ? englishFlavor.flavor_text.replace(/[\n\f\r]/g, " ") : null // <--- NOVA COLUNA
+            effect_full: englishFlavor ? englishFlavor.flavor_text.replace(/[\n\f\r]/g, " ") : null
           });
         }));
 
@@ -259,10 +248,10 @@ const runPokedexSync = async () => {
     } catch (error: any) { addMoveLog(`❌ Erro: ${error.message}`); } finally { setIsMoveRunning(false); }
   };
 
-  // CARGA 3: ITENS DE EVOLUÇÃO E TRATAMENTO DE IMAGENS
   const runItemsSync = async () => {
     setIsItemRunning(true);
     setItemProgress(0);
+    setItemLog([]);
     addItemLog("Iniciando Sincronização de Itens...");
 
     const BATCH_SIZE = 50;
@@ -295,76 +284,133 @@ const runPokedexSync = async () => {
         if (error) throw error;
         setItemProgress(Math.min(offset + BATCH_SIZE, totalItems));
       }
-      addMoveLog("✅ Sincronização de Itens concluída!");
-    } catch (error: any) { addMoveLog(`❌ Erro nos Itens: ${error.message}`); } finally { setIsItemRunning(false); }
+      addItemLog("✅ Sincronização de Itens concluída!");
+    } catch (error: any) { addItemLog(`❌ Erro nos Itens: ${error.message}`); } finally { setIsItemRunning(false); }
+  };
+
+  // NOVA CARGA 4: HABILIDADES (ABILITIES)
+  const runAbilitiesSync = async () => {
+    setIsAbilityRunning(true);
+    setAbilityProgress(0);
+    setAbilityLog([]);
+    addAbilityLog("Iniciando Sincronização de Abilities...");
+    
+    try {
+      const resCount = await fetch("https://pokeapi.co/api/v2/ability?limit=1");
+      const countData = await resCount.json();
+      const total = countData.count;
+      setTotalAbilitiesCount(total);
+
+      const BATCH_SIZE = 50;
+      for (let offset = 0; offset < total; offset += BATCH_SIZE) {
+        addAbilityLog(`Buscando Abilities ${offset + 1} a ${Math.min(offset + BATCH_SIZE, total)}...`);
+        const resList = await fetch(`https://pokeapi.co/api/v2/ability?limit=${BATCH_SIZE}&offset=${offset}`);
+        const listData = await resList.json();
+
+        const abilitiesBatch = await Promise.all(listData.results.map(async (item: any) => {
+          const resDetail = await fetch(item.url);
+          const d = await resDetail.json();
+          const effect = d.effect_entries?.find((e: any) => e.language.name === "en");
+          
+          return {
+            id: d.id,
+            name: d.name.replace(/-/g, " "),
+            effect_short: effect?.short_effect || null,
+            effect: effect?.effect || null,
+            is_hidden: false
+          };
+        }));
+
+        const { error } = await supabase.from("ability").upsert(abilitiesBatch, { onConflict: "id" });
+        if (error) throw error;
+        
+        setAbilityProgress(Math.min(offset + BATCH_SIZE, total));
+      }
+      addAbilityLog("✅ Sincronização de Abilities concluída!");
+    } catch (err: any) {
+      addAbilityLog(`❌ Erro Abilities: ${err.message}`);
+    } finally {
+      setIsAbilityRunning(false);
+    }
   };
 
   if (isAdmin === null) return <div className="min-h-screen bg-gray-900 flex justify-center py-20"><Loader2 className="animate-spin text-blue-500 w-12 h-12" /></div>;
   if (!isAdmin) return <div className="min-h-screen bg-gray-900 flex flex-col items-center justify-center p-6 text-center"><ShieldAlert size={64} className="text-red-500 mb-4" /><h1 className="text-3xl font-bold text-white mb-2">Acesso Restrito</h1><button onClick={() => router.push("/dashboard")} className="bg-blue-600 px-6 py-2 rounded-lg text-white font-bold mt-4">Voltar</button></div>;
 
-  const isAnyRunning = isPokeRunning || isMoveRunning || isItemRunning;
+  const isAnyRunning = isPokeRunning || isMoveRunning || isItemRunning || isDexRunning || isAbilityRunning;
 
   return (
     <div className="min-h-screen bg-gray-900 text-white pb-10">
       <Header />
-      <main className="max-w-6xl mx-auto px-6 py-8">
+      <main className="max-w-7xl mx-auto px-6 py-8">
         <div className="mb-8 border-b border-gray-700 pb-6">
           <h1 className="text-3xl font-black flex items-center gap-3"><ShieldAlert className="text-red-500" /> Centro de Comando</h1>
           <p className="text-gray-400 mt-2">Área de sincronização de dados mestre da PokéAPI.</p>
         </div>
         
-
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
           {/* CARD: ESPÉCIES */}
           <div className="bg-gray-800 border border-gray-700 p-6 rounded-2xl flex flex-col">
-            <div className="flex items-center gap-3 mb-4"><Database className="text-blue-500" size={28} /><h2 className="text-xl font-bold">Espécies</h2></div>
-            <p className="text-sm text-gray-400 mb-6 flex-1">Baixa todos os Pokémon, Status, Genus e Mapeamento de Versões.</p>
+            <div className="flex items-center gap-3 mb-4"><Database className="text-blue-500" size={24} /><h2 className="text-lg font-bold">Espécies</h2></div>
+            <p className="text-xs text-gray-400 mb-6 flex-1">Baixa todos os Pokémon, Status e Mapeamentos.</p>
             <div className="w-full h-2 bg-gray-900 rounded-full mb-4"><div className="h-full bg-blue-500" style={{ width: `${(pokeProgress / 1025) * 100}%` }} /></div>
-            <button onClick={runPokemonSync} disabled={isAnyRunning} className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-700 rounded-xl font-bold">{isPokeRunning ? "Processando..." : "Sincronizar"}</button>
+            <button onClick={runPokemonSync} disabled={isAnyRunning} className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-700 rounded-xl text-sm font-bold">{isPokeRunning ? "Processando..." : "Sincronizar"}</button>
           </div>
 
           {/* CARD: MOVES */}
           <div className="bg-gray-800 border border-gray-700 p-6 rounded-2xl flex flex-col">
-            <div className="flex items-center gap-3 mb-4"><Swords className="text-purple-500" size={28} /><h2 className="text-xl font-bold">Moves</h2></div>
-            <p className="text-sm text-gray-400 mb-6 flex-1">Mapeia golpes, poder, precisão e classes de dano.</p>
+            <div className="flex items-center gap-3 mb-4"><Swords className="text-purple-500" size={24} /><h2 className="text-lg font-bold">Moves</h2></div>
+            <p className="text-xs text-gray-400 mb-6 flex-1">Mapeia golpes, poder, precisão e classes de dano.</p>
             <div className="w-full h-2 bg-gray-900 rounded-full mb-4"><div className="h-full bg-purple-500" style={{ width: `${(moveProgress / totalMovesCount) * 100}%` }} /></div>
-            <button onClick={runMovesSync} disabled={isAnyRunning} className="w-full py-3 bg-purple-600 hover:bg-purple-700 disabled:bg-gray-700 rounded-xl font-bold">{isMoveRunning ? "Mapeando..." : "Sincronizar"}</button>
+            <button onClick={runMovesSync} disabled={isAnyRunning} className="w-full py-3 bg-purple-600 hover:bg-purple-700 disabled:bg-gray-700 rounded-xl text-sm font-bold">{isMoveRunning ? "Mapeando..." : "Sincronizar"}</button>
           </div>
 
           {/* CARD: ITENS */}
           <div className="bg-gray-800 border border-gray-700 p-6 rounded-2xl flex flex-col">
-            <div className="flex items-center gap-3 mb-4"><Package className="text-yellow-500" size={28} /><h2 className="text-xl font-bold">Itens</h2></div>
-            <p className="text-sm text-gray-400 mb-6 flex-1">Carrega Pedras de Evolução, efeitos e sprites de inventário.</p>
+            <div className="flex items-center gap-3 mb-4"><Package className="text-yellow-500" size={24} /><h2 className="text-lg font-bold">Itens</h2></div>
+            <p className="text-xs text-gray-400 mb-6 flex-1">Carrega Pedras de Evolução, efeitos e sprites.</p>
             <div className="w-full h-2 bg-gray-900 rounded-full mb-4"><div className="h-full bg-yellow-500" style={{ width: `${(itemProgress / 2100) * 100}%` }} /></div>
-            <button onClick={runItemsSync} disabled={isAnyRunning} className="w-full py-3 bg-yellow-600 hover:bg-yellow-700 disabled:bg-gray-700 rounded-xl font-bold">{isItemRunning ? "Carregando..." : "Sincronizar"}</button>
+            <button onClick={runItemsSync} disabled={isAnyRunning} className="w-full py-3 bg-yellow-600 hover:bg-yellow-700 disabled:bg-gray-700 rounded-xl text-sm font-bold">{isItemRunning ? "Carregando..." : "Sincronizar"}</button>
           </div>
+
+          {/* CARD: POKÉDEX REGIONAL */}
           <div className="bg-gray-800 border border-gray-700 p-6 rounded-2xl flex flex-col">
-            <div className="flex items-center gap-3 mb-4"><Package className="text-emerald-500" size={28} /><h2 className="text-xl font-bold">Pokedex Regional</h2></div>
-            <p className="text-sm text-gray-400 mb-6 flex-1">Relaciona Pokémon com jogos via IDs de API.</p>
+            <div className="flex items-center gap-3 mb-4"><Package className="text-emerald-500" size={24} /><h2 className="text-lg font-bold">Pokédexes</h2></div>
+            <p className="text-xs text-gray-400 mb-6 flex-1">Relaciona Pokémon com jogos via IDs de API.</p>
             <div className="w-full h-2 bg-gray-900 rounded-full mb-4"><div className="h-full bg-emerald-500" style={{ width: `${dexProgress}%` }} /></div>
-            <button onClick={runPokedexSync} disabled={isDexRunning || isAnyRunning} className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-700 rounded-xl font-bold">
-              {isDexRunning ? "Sincronizando..." : "Popular Pokédex"}
-            </button>
+            <button onClick={runPokedexSync} disabled={isAnyRunning} className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-700 rounded-xl text-sm font-bold">{isDexRunning ? "Sincronizando..." : "Sincronizar"}</button>
+          </div>
+
+          {/* NOVO CARD: ABILITIES */}
+          <div className="bg-gray-800 border border-gray-700 p-6 rounded-2xl flex flex-col">
+            <div className="flex items-center gap-3 mb-4"><Zap className="text-cyan-500" size={24} /><h2 className="text-lg font-bold">Abilities</h2></div>
+            <p className="text-xs text-gray-400 mb-6 flex-1">Baixa todas as Habilidades e Efeitos do jogo.</p>
+            <div className="w-full h-2 bg-gray-900 rounded-full mb-4"><div className="h-full bg-cyan-500" style={{ width: `${(abilityProgress / totalAbilitiesCount) * 100}%` }} /></div>
+            <button onClick={runAbilitiesSync} disabled={isAnyRunning} className="w-full py-3 bg-cyan-600 hover:bg-cyan-700 disabled:bg-gray-700 rounded-xl text-sm font-bold">{isAbilityRunning ? "Baixando..." : "Sincronizar"}</button>
           </div>
         </div>
         
-
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mt-8">
-          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-xs text-gray-400 flex flex-col gap-1">
+        {/* LOGS DOS SCRIPTS */}
+        <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-6 mt-8">
+          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1">
             <span className="text-gray-500 mb-2">--- Logs de Espécies ---</span>
             {pokeLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-green-400" : ""}>{msg}</span>))}
           </div>
-          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-xs text-gray-400 flex flex-col gap-1">
-            <span className="text-gray-500 mb-2">--- Logs de Sistema (Moves) ---</span>
+          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1">
+            <span className="text-gray-500 mb-2">--- Logs de Moves ---</span>
             {moveLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-green-400" : ""}>{msg}</span>))}
           </div>
-          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-xs text-gray-400 flex flex-col gap-1">
-            <span className="text-gray-500 mb-2">--- Logs de Sistema (Itens) ---</span>
+          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1">
+            <span className="text-gray-500 mb-2">--- Logs de Itens ---</span>
             {itemLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-green-400" : ""}>{msg}</span>))}
           </div>
-          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-xs text-gray-400 flex flex-col gap-1">
-            <span className="text-gray-500 mb-2">--- Logs de Sistema (Pokédex) ---</span>
+          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1">
+            <span className="text-gray-500 mb-2">--- Logs de Pokédex ---</span>
             {dexLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-green-400" : ""}>{msg}</span>))}
+          </div>
+          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1">
+            <span className="text-gray-500 mb-2">--- Logs de Abilities ---</span>
+            {abilityLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-green-400" : ""}>{msg}</span>))}
           </div>
         </div>
       </main>

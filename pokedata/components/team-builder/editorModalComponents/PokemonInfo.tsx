@@ -2,7 +2,6 @@
 import React, { useState, useEffect } from "react";
 import { ArrowUp, ArrowDown, Loader2, Sparkles, Zap } from "lucide-react";
 
-// Natures ordenadas logicamente
 const NATURES = [
   { name: "Hardy", plus: "none", minus: "none" }, { name: "Docile", plus: "none", minus: "none" },
   { name: "Serious", plus: "none", minus: "none" }, { name: "Bashful", plus: "none", minus: "none" }, { name: "Quirky", plus: "none", minus: "none" },
@@ -44,7 +43,6 @@ export default function PokemonInfo({
         const data = await res.json();
         
         if (isMounted) {
-          // 1. Atualiza a Sprite (se não for base)
           if (activeForm !== "base") {
             const url = isShiny 
               ? (data.sprites.other["official-artwork"].front_shiny || data.sprites.front_shiny)
@@ -54,17 +52,16 @@ export default function PokemonInfo({
             setDynamicSprite(null);
           }
 
-          // 2. Atualiza as Habilidades e busca as descrições
           const abilitiesWithDetails = await Promise.all(
             data.abilities.map(async (a: any) => {
               try {
                 const abilityRes = await fetch(a.ability.url);
                 const abilityData = await abilityRes.json();
-                // Busca a descrição em inglês
                 const effectEntry = abilityData.effect_entries.find((e: any) => e.language.name === "en");
                 const shortEffect = effectEntry ? effectEntry.short_effect : "Sem descrição disponível.";
                 
                 return {
+                  id: abilityData.id,
                   name: a.ability.name.replace(/-/g, " "),
                   api_name: a.ability.name,
                   is_hidden: a.is_hidden,
@@ -83,9 +80,22 @@ export default function PokemonInfo({
 
           setAbilitiesList(abilitiesWithDetails);
 
-          // Se a habilidade atual não estiver na nova lista (ex: mudou pra Mega), seleciona a primeira disponível
-          if (setSelectedAbility && (!selectedAbility || !abilitiesWithDetails.find((ab: any) => ab.name === selectedAbility.name))) {
-            setSelectedAbility(abilitiesWithDetails[0]);
+          // CORREÇÃO CRUCIAL: Só muda a habilidade se não houver NENHUMA selecionada
+          // ou se a forma mudou (ex: mega evolução) e a habilidade antiga não existe mais na lista
+          if (setSelectedAbility) {
+            if (!selectedAbility) {
+              setSelectedAbility(abilitiesWithDetails[0]);
+            } else {
+              const isValidForForm = abilitiesWithDetails.some(ab => ab.name.toLowerCase() === selectedAbility.name?.toLowerCase());
+              if (!isValidForForm && abilitiesWithDetails.length > 0) {
+                 setSelectedAbility(abilitiesWithDetails[0]); 
+              } else {
+                 const fullAbility = abilitiesWithDetails.find(ab => ab.name.toLowerCase() === selectedAbility.name?.toLowerCase());
+                 if (fullAbility && !selectedAbility.description) {
+                     setSelectedAbility(fullAbility); // Apenas preenche a descrição faltante
+                 }
+              }
+            }
           }
         }
       } catch (err) {
@@ -104,7 +114,6 @@ export default function PokemonInfo({
   return (
     <div className="flex flex-col items-center gap-4 p-4 bg-gray-950 rounded-xl border border-gray-800 w-full animate-fade-in">
       
-      {/* Sprite Grande */}
       <div className="w-full h-40 sm:h-44 flex items-center justify-center bg-gray-900 rounded-lg border border-gray-800 relative shadow-inner overflow-hidden">
         {activeForm === "mega" && <img src="https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png" className="absolute top-3 left-3 w-6 h-6 opacity-80 drop-shadow-lg" alt="Mega" />}
         {loadingSprite ? (
@@ -114,7 +123,6 @@ export default function PokemonInfo({
         )}
       </div>
 
-      {/* Controles de Forma & Shiny */}
       <div className="flex gap-2 w-full">
         <button onClick={toggleShiny} className={`flex-1 py-2 rounded-lg border font-bold text-[11px] uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 ${isShiny ? "bg-yellow-900/40 border-yellow-500 text-yellow-400 shadow-[0_0_10px_rgba(234,179,8,0.2)]" : "bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700"}`}>
           <Sparkles size={14} className={isShiny ? "text-yellow-400" : "text-gray-500"} fill={isShiny ? "currentColor" : "none"} /> Shiny
@@ -126,7 +134,6 @@ export default function PokemonInfo({
         )}
       </div>
 
-      {/* Habilidade do Pokémon */}
       <div className="w-full bg-gray-900 border border-gray-700 rounded-lg p-3 relative">
         <label className="text-[10px] text-gray-500 font-bold uppercase mb-1.5 flex items-center gap-1">
           <Zap size={12} className="text-blue-400" /> Habilidade
@@ -137,15 +144,15 @@ export default function PokemonInfo({
         ) : (
           <>
             <select 
-              value={selectedAbility?.name || ""} 
+              value={selectedAbility?.name?.toLowerCase() || ""} 
               onChange={(e) => {
-                const selected = abilitiesList.find(a => a.name === e.target.value);
+                const selected = abilitiesList.find(a => a.name.toLowerCase() === e.target.value.toLowerCase());
                 if (selected) setSelectedAbility(selected);
               }} 
               className="w-full bg-gray-950 border border-gray-800 rounded-md p-2 text-white text-xs font-bold outline-none focus:border-blue-500 transition-colors appearance-none cursor-pointer capitalize mb-2 shadow-inner"
             >
               {abilitiesList.map((a, idx) => (
-                <option key={idx} value={a.name}>
+                <option key={idx} value={a.name.toLowerCase()}>
                   {a.name} {a.is_hidden ? "(Hidden)" : ""}
                 </option>
               ))}
@@ -169,7 +176,6 @@ export default function PokemonInfo({
         )}
       </div>
 
-      {/* Nível e Natureza */}
       <div className="flex w-full gap-2">
         <div className="flex flex-col w-1/4">
           <label className="text-[10px] text-gray-500 font-bold uppercase mb-1 text-center">Level</label>
@@ -177,13 +183,12 @@ export default function PokemonInfo({
         </div>
         <div className="flex flex-col w-3/4">
           <label className="text-[10px] text-gray-500 font-bold uppercase mb-1 flex justify-between px-1"><span>Nature</span></label>
-          <select value={nature.name} onChange={(e) => { const selected = NATURES.find(n => n.name === e.target.value); if (selected) setNature(selected); }} className="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-white text-[11px] font-bold outline-none focus:border-blue-500 transition-colors appearance-none cursor-pointer shadow-inner">
+          <select value={typeof nature === 'object' ? nature.name : nature} onChange={(e) => { const selected = NATURES.find(n => n.name === e.target.value); if (selected) setNature(selected); }} className="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-white text-[11px] font-bold outline-none focus:border-blue-500 transition-colors appearance-none cursor-pointer shadow-inner">
             {NATURES.map(n => <option key={n.name} value={n.name}>{n.name} {n.plus !== 'none' ? `(+${n.plus.toUpperCase()}, -${n.minus.toUpperCase()})` : '(Neutro)'}</option>)}
           </select>
         </div>
       </div>
 
-      {/* Stats com Cores Dinâmicas */}
       <div className="grid grid-cols-2 gap-2 w-full text-xs mt-1 border-t border-gray-800 pt-4">
         {['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map(stat => {
           const isBuffed = nature.plus === stat;
