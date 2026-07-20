@@ -82,7 +82,7 @@ export default function PokemonEditorModal({ pokemon, selectedFormat, onClose, o
         <div className="flex flex-col md:flex-row flex-1 overflow-y-auto md:overflow-hidden custom-scrollbar">
           
           {/* SIDEBAR ESQUERDA (Pokemon Info) */}
-          <div className="w-full md:w-[35%] lg:w-[32%] p-5 border-b-4 md:border-b-0 md:border-r-4 border-gray-950 bg-gray-900 shrink-0 md:overflow-y-auto custom-scrollbar">
+          <div className="w-full md:w-[35%] lg:w-[35%] p-5 border-b-4 md:border-b-0 md:border-r-4 border-gray-950 bg-gray-900 shrink-0 md:overflow-y-auto custom-scrollbar">
             <PokemonInfo 
                 pokemon={pokemon} 
                 isShiny={isShiny} 
