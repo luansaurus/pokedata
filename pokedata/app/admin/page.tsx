@@ -288,7 +288,6 @@ export default function AdminPanelPage() {
     } catch (error: any) { addItemLog(`❌ Erro nos Itens: ${error.message}`); } finally { setIsItemRunning(false); }
   };
 
-  // NOVA CARGA 4: HABILIDADES (ABILITIES)
   const runAbilitiesSync = async () => {
     setIsAbilityRunning(true);
     setAbilityProgress(0);
@@ -334,84 +333,168 @@ export default function AdminPanelPage() {
     }
   };
 
-  if (isAdmin === null) return <div className="min-h-screen bg-gray-900 flex justify-center py-20"><Loader2 className="animate-spin text-blue-500 w-12 h-12" /></div>;
-  if (!isAdmin) return <div className="min-h-screen bg-gray-900 flex flex-col items-center justify-center p-6 text-center"><ShieldAlert size={64} className="text-red-500 mb-4" /><h1 className="text-3xl font-bold text-white mb-2">Acesso Restrito</h1><button onClick={() => router.push("/dashboard")} className="bg-blue-600 px-6 py-2 rounded-lg text-white font-bold mt-4">Voltar</button></div>;
+  if (isAdmin === null) return (
+    <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center gap-4 animate-fade-in">
+      <Loader2 className="w-12 h-12 text-[#00E5FF] animate-spin" />
+    </div>
+  );
+  
+  if (!isAdmin) return (
+    <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center p-6 text-center animate-fade-in">
+      <div className="bg-gray-800 border-4 border-gray-950 p-8 rounded-3xl shadow-neo max-w-sm w-full flex flex-col items-center">
+        <ShieldAlert size={64} className="text-red-500 mb-4 drop-shadow-md" />
+        <h1 className="text-2xl font-black text-white uppercase tracking-widest mb-2">Acesso Restrito</h1>
+        <p className="text-xs text-gray-400 font-bold uppercase tracking-widest mb-6">Apenas mestres autorizados.</p>
+        <button 
+          onClick={() => router.push("/dashboard")} 
+          className="w-full bg-[#00E5FF] border-4 border-gray-950 py-4 rounded-2xl text-gray-950 font-black uppercase tracking-widest shadow-neo hover:bg-cyan-400 active:translate-y-1 transition-all"
+        >
+          Voltar ao Painel
+        </button>
+      </div>
+    </div>
+  );
 
   const isAnyRunning = isPokeRunning || isMoveRunning || isItemRunning || isDexRunning || isAbilityRunning;
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white pb-10">
+    <div className="min-h-screen bg-gray-900 font-sans pb-20">
       <Header />
-      <main className="max-w-7xl mx-auto px-6 py-8">
-        <div className="mb-8 border-b border-gray-700 pb-6">
-          <h1 className="text-3xl font-black flex items-center gap-3"><ShieldAlert className="text-red-500" /> Centro de Comando</h1>
-          <p className="text-gray-400 mt-2">Área de sincronização de dados mestre da PokéAPI.</p>
+      <main className="max-w-screen-2xl mx-auto px-4 sm:px-6 py-8">
+        
+        <div className="mb-10 border-b-4 border-gray-950 pb-6">
+          <h1 className="text-3xl font-black text-white uppercase tracking-widest flex items-center gap-3">
+            <ShieldAlert className="text-red-500" size={32} /> Centro de Comando
+          </h1>
+          <p className="text-xs text-gray-400 font-bold uppercase tracking-widest mt-2">Área de sincronização de dados mestre da PokéAPI.</p>
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+          
           {/* CARD: ESPÉCIES */}
-          <div className="bg-gray-800 border border-gray-700 p-6 rounded-2xl flex flex-col">
-            <div className="flex items-center gap-3 mb-4"><Database className="text-blue-500" size={24} /><h2 className="text-lg font-bold">Espécies</h2></div>
-            <p className="text-xs text-gray-400 mb-6 flex-1">Baixa todos os Pokémon, Status e Mapeamentos.</p>
-            <div className="w-full h-2 bg-gray-900 rounded-full mb-4"><div className="h-full bg-blue-500" style={{ width: `${(pokeProgress / 1025) * 100}%` }} /></div>
-            <button onClick={runPokemonSync} disabled={isAnyRunning} className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-700 rounded-xl text-sm font-bold">{isPokeRunning ? "Processando..." : "Sincronizar"}</button>
+          <div className="bg-gray-800 border-4 border-gray-950 p-6 rounded-3xl shadow-neo flex flex-col">
+            <div className="flex items-center gap-3 mb-4">
+              <Database className="text-[#3B82F6]" size={24} />
+              <h2 className="text-sm font-black text-white uppercase tracking-widest">Espécies</h2>
+            </div>
+            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-6 flex-1">Baixa todos os Pokémon, Status e Mapeamentos.</p>
+            <div className="w-full h-4 bg-gray-950 border-2 border-gray-950 rounded-full mb-4 shadow-inner overflow-hidden">
+              <div className="h-full bg-[#3B82F6] transition-all duration-300" style={{ width: `${(pokeProgress / 1025) * 100}%` }} />
+            </div>
+            <button 
+              onClick={runPokemonSync} 
+              disabled={isAnyRunning} 
+              className="w-full py-4 bg-[#3B82F6] border-4 border-gray-950 hover:bg-blue-400 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl text-white font-black text-xs uppercase tracking-widest shadow-neo active:translate-y-1 transition-all"
+            >
+              {isPokeRunning ? "Processando..." : "Sincronizar"}
+            </button>
           </div>
 
           {/* CARD: MOVES */}
-          <div className="bg-gray-800 border border-gray-700 p-6 rounded-2xl flex flex-col">
-            <div className="flex items-center gap-3 mb-4"><Swords className="text-purple-500" size={24} /><h2 className="text-lg font-bold">Moves</h2></div>
-            <p className="text-xs text-gray-400 mb-6 flex-1">Mapeia golpes, poder, precisão e classes de dano.</p>
-            <div className="w-full h-2 bg-gray-900 rounded-full mb-4"><div className="h-full bg-purple-500" style={{ width: `${(moveProgress / totalMovesCount) * 100}%` }} /></div>
-            <button onClick={runMovesSync} disabled={isAnyRunning} className="w-full py-3 bg-purple-600 hover:bg-purple-700 disabled:bg-gray-700 rounded-xl text-sm font-bold">{isMoveRunning ? "Mapeando..." : "Sincronizar"}</button>
+          <div className="bg-gray-800 border-4 border-gray-950 p-6 rounded-3xl shadow-neo flex flex-col">
+            <div className="flex items-center gap-3 mb-4">
+              <Swords className="text-[#A855F7]" size={24} />
+              <h2 className="text-sm font-black text-white uppercase tracking-widest">Moves</h2>
+            </div>
+            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-6 flex-1">Mapeia golpes, poder, precisão e classes de dano.</p>
+            <div className="w-full h-4 bg-gray-950 border-2 border-gray-950 rounded-full mb-4 shadow-inner overflow-hidden">
+              <div className="h-full bg-[#A855F7] transition-all duration-300" style={{ width: `${(moveProgress / totalMovesCount) * 100}%` }} />
+            </div>
+            <button 
+              onClick={runMovesSync} 
+              disabled={isAnyRunning} 
+              className="w-full py-4 bg-[#A855F7] border-4 border-gray-950 hover:bg-purple-400 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl text-white font-black text-xs uppercase tracking-widest shadow-neo active:translate-y-1 transition-all"
+            >
+              {isMoveRunning ? "Mapeando..." : "Sincronizar"}
+            </button>
           </div>
 
           {/* CARD: ITENS */}
-          <div className="bg-gray-800 border border-gray-700 p-6 rounded-2xl flex flex-col">
-            <div className="flex items-center gap-3 mb-4"><Package className="text-yellow-500" size={24} /><h2 className="text-lg font-bold">Itens</h2></div>
-            <p className="text-xs text-gray-400 mb-6 flex-1">Carrega Pedras de Evolução, efeitos e sprites.</p>
-            <div className="w-full h-2 bg-gray-900 rounded-full mb-4"><div className="h-full bg-yellow-500" style={{ width: `${(itemProgress / 2100) * 100}%` }} /></div>
-            <button onClick={runItemsSync} disabled={isAnyRunning} className="w-full py-3 bg-yellow-600 hover:bg-yellow-700 disabled:bg-gray-700 rounded-xl text-sm font-bold">{isItemRunning ? "Carregando..." : "Sincronizar"}</button>
+          <div className="bg-gray-800 border-4 border-gray-950 p-6 rounded-3xl shadow-neo flex flex-col">
+            <div className="flex items-center gap-3 mb-4">
+              <Package className="text-[#EAB308]" size={24} />
+              <h2 className="text-sm font-black text-white uppercase tracking-widest">Itens</h2>
+            </div>
+            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-6 flex-1">Carrega Pedras de Evolução, efeitos e sprites.</p>
+            <div className="w-full h-4 bg-gray-950 border-2 border-gray-950 rounded-full mb-4 shadow-inner overflow-hidden">
+              <div className="h-full bg-[#EAB308] transition-all duration-300" style={{ width: `${(itemProgress / 2100) * 100}%` }} />
+            </div>
+            <button 
+              onClick={runItemsSync} 
+              disabled={isAnyRunning} 
+              className="w-full py-4 bg-[#EAB308] border-4 border-gray-950 hover:bg-yellow-400 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl text-gray-950 font-black text-xs uppercase tracking-widest shadow-neo active:translate-y-1 transition-all"
+            >
+              {isItemRunning ? "Carregando..." : "Sincronizar"}
+            </button>
           </div>
 
           {/* CARD: POKÉDEX REGIONAL */}
-          <div className="bg-gray-800 border border-gray-700 p-6 rounded-2xl flex flex-col">
-            <div className="flex items-center gap-3 mb-4"><Package className="text-emerald-500" size={24} /><h2 className="text-lg font-bold">Pokédexes</h2></div>
-            <p className="text-xs text-gray-400 mb-6 flex-1">Relaciona Pokémon com jogos via IDs de API.</p>
-            <div className="w-full h-2 bg-gray-900 rounded-full mb-4"><div className="h-full bg-emerald-500" style={{ width: `${dexProgress}%` }} /></div>
-            <button onClick={runPokedexSync} disabled={isAnyRunning} className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-700 rounded-xl text-sm font-bold">{isDexRunning ? "Sincronizando..." : "Sincronizar"}</button>
+          <div className="bg-gray-800 border-4 border-gray-950 p-6 rounded-3xl shadow-neo flex flex-col">
+            <div className="flex items-center gap-3 mb-4">
+              <Database className="text-[#10B981]" size={24} />
+              <h2 className="text-sm font-black text-white uppercase tracking-widest">Pokédexes</h2>
+            </div>
+            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-6 flex-1">Relaciona Pokémon com jogos via IDs de API.</p>
+            <div className="w-full h-4 bg-gray-950 border-2 border-gray-950 rounded-full mb-4 shadow-inner overflow-hidden">
+              <div className="h-full bg-[#10B981] transition-all duration-300" style={{ width: `${dexProgress}%` }} />
+            </div>
+            <button 
+              onClick={runPokedexSync} 
+              disabled={isAnyRunning} 
+              className="w-full py-4 bg-[#10B981] border-4 border-gray-950 hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl text-gray-950 font-black text-xs uppercase tracking-widest shadow-neo active:translate-y-1 transition-all"
+            >
+              {isDexRunning ? "Sincronizando..." : "Sincronizar"}
+            </button>
           </div>
 
-          {/* NOVO CARD: ABILITIES */}
-          <div className="bg-gray-800 border border-gray-700 p-6 rounded-2xl flex flex-col">
-            <div className="flex items-center gap-3 mb-4"><Zap className="text-cyan-500" size={24} /><h2 className="text-lg font-bold">Abilities</h2></div>
-            <p className="text-xs text-gray-400 mb-6 flex-1">Baixa todas as Habilidades e Efeitos do jogo.</p>
-            <div className="w-full h-2 bg-gray-900 rounded-full mb-4"><div className="h-full bg-cyan-500" style={{ width: `${(abilityProgress / totalAbilitiesCount) * 100}%` }} /></div>
-            <button onClick={runAbilitiesSync} disabled={isAnyRunning} className="w-full py-3 bg-cyan-600 hover:bg-cyan-700 disabled:bg-gray-700 rounded-xl text-sm font-bold">{isAbilityRunning ? "Baixando..." : "Sincronizar"}</button>
+          {/* CARD: ABILITIES */}
+          <div className="bg-gray-800 border-4 border-gray-950 p-6 rounded-3xl shadow-neo flex flex-col">
+            <div className="flex items-center gap-3 mb-4">
+              <Zap className="text-[#00E5FF]" size={24} />
+              <h2 className="text-sm font-black text-white uppercase tracking-widest">Abilities</h2>
+            </div>
+            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-6 flex-1">Baixa todas as Habilidades e Efeitos do jogo.</p>
+            <div className="w-full h-4 bg-gray-950 border-2 border-gray-950 rounded-full mb-4 shadow-inner overflow-hidden">
+              <div className="h-full bg-[#00E5FF] transition-all duration-300" style={{ width: `${(abilityProgress / totalAbilitiesCount) * 100}%` }} />
+            </div>
+            <button 
+              onClick={runAbilitiesSync} 
+              disabled={isAnyRunning} 
+              className="w-full py-4 bg-[#00E5FF] border-4 border-gray-950 hover:bg-cyan-400 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl text-gray-950 font-black text-xs uppercase tracking-widest shadow-neo active:translate-y-1 transition-all"
+            >
+              {isAbilityRunning ? "Baixando..." : "Sincronizar"}
+            </button>
           </div>
         </div>
         
         {/* LOGS DOS SCRIPTS */}
         <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-6 mt-8">
-          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1">
-            <span className="text-gray-500 mb-2">--- Logs de Espécies ---</span>
-            {pokeLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-green-400" : ""}>{msg}</span>))}
+          
+          <div className="bg-gray-950 p-4 rounded-2xl border-4 border-gray-950 shadow-inner h-56 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1 custom-scrollbar">
+            <span className="text-white font-black uppercase tracking-widest mb-2 border-b-2 border-gray-800 pb-2">Espécies</span>
+            {pokeLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-[#10B981]" : ""}>{msg}</span>))}
           </div>
-          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1">
-            <span className="text-gray-500 mb-2">--- Logs de Moves ---</span>
-            {moveLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-green-400" : ""}>{msg}</span>))}
+          
+          <div className="bg-gray-950 p-4 rounded-2xl border-4 border-gray-950 shadow-inner h-56 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1 custom-scrollbar">
+            <span className="text-white font-black uppercase tracking-widest mb-2 border-b-2 border-gray-800 pb-2">Moves</span>
+            {moveLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-[#10B981]" : ""}>{msg}</span>))}
           </div>
-          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1">
-            <span className="text-gray-500 mb-2">--- Logs de Itens ---</span>
-            {itemLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-green-400" : ""}>{msg}</span>))}
+          
+          <div className="bg-gray-950 p-4 rounded-2xl border-4 border-gray-950 shadow-inner h-56 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1 custom-scrollbar">
+            <span className="text-white font-black uppercase tracking-widest mb-2 border-b-2 border-gray-800 pb-2">Itens</span>
+            {itemLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-[#10B981]" : ""}>{msg}</span>))}
           </div>
-          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1">
-            <span className="text-gray-500 mb-2">--- Logs de Pokédex ---</span>
-            {dexLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-green-400" : ""}>{msg}</span>))}
+          
+          <div className="bg-gray-950 p-4 rounded-2xl border-4 border-gray-950 shadow-inner h-56 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1 custom-scrollbar">
+            <span className="text-white font-black uppercase tracking-widest mb-2 border-b-2 border-gray-800 pb-2">Pokédexes</span>
+            {dexLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-[#10B981]" : ""}>{msg}</span>))}
           </div>
-          <div className="bg-gray-950 p-4 rounded-xl border border-gray-700 h-40 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1">
-            <span className="text-gray-500 mb-2">--- Logs de Abilities ---</span>
-            {abilityLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-green-400" : ""}>{msg}</span>))}
+          
+          <div className="bg-gray-950 p-4 rounded-2xl border-4 border-gray-950 shadow-inner h-56 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1 custom-scrollbar">
+            <span className="text-white font-black uppercase tracking-widest mb-2 border-b-2 border-gray-800 pb-2">Abilities</span>
+            {abilityLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-[#10B981]" : ""}>{msg}</span>))}
           </div>
+
         </div>
       </main>
     </div>

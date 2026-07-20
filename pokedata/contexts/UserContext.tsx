@@ -5,7 +5,14 @@ import { supabase } from "../lib/supabase";
 
 interface TypeInfo { name: string; color: string; icon: string; }
 interface FavoritePokemon { id: number; name: string; sprite_default: string; sprite_shiny: string; types: TypeInfo[]; }
-interface TrainerProfile { trainer_name: string; favorite_pokemon_shiny: boolean; }
+
+// 1. CORRIGIDO: Adicionado 'id' e 'is_admin' na interface
+interface TrainerProfile { 
+  id: string;
+  trainer_name: string; 
+  favorite_pokemon_shiny: boolean; 
+  is_admin: boolean;
+}
 
 interface UserContextType {
   profile: TrainerProfile | null;
@@ -31,13 +38,21 @@ export function UserProvider({ children }: { children: ReactNode }) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setLoading(false); return; }
 
+    // 2. CORRIGIDO: O select agora puxa o 'id' e o 'is_admin' do banco
     const { data: profileData } = await supabase
       .from("profiles")
-      .select("trainer_name, favorite_pokemon_id, favorite_pokemon_shiny")
+      .select("id, trainer_name, favorite_pokemon_id, favorite_pokemon_shiny, is_admin")
       .eq("id", user.id).single();
 
     if (profileData) {
-      setProfile({ trainer_name: profileData.trainer_name, favorite_pokemon_shiny: profileData.favorite_pokemon_shiny });
+      // 3. CORRIGIDO: Salvando no estado as informações novas
+      setProfile({ 
+        id: profileData.id,
+        trainer_name: profileData.trainer_name, 
+        favorite_pokemon_shiny: profileData.favorite_pokemon_shiny,
+        is_admin: profileData.is_admin || false
+      });
+      
       if (profileData.favorite_pokemon_id) {
         const { data: pokeData } = await supabase
           .from("pokemon")

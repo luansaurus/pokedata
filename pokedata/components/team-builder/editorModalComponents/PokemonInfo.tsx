@@ -18,7 +18,10 @@ export default function PokemonInfo({
   selectedAbility, setSelectedAbility 
 }: any) {
   
-  const [dynamicSprite, setDynamicSprite] = useState<string | null>(null);
+  // Guardamos ambas as versões (default e shiny) para trocar instantaneamente
+  const [formSprites, setFormSprites] = useState<{ default: string | null, shiny: string | null }>({ default: null, shiny: null });
+  // Guardamos as Base Stats da forma ativa
+  const [dynamicStats, setDynamicStats] = useState<any>(null);
   const [loadingSprite, setLoadingSprite] = useState(false);
   const [abilitiesList, setAbilitiesList] = useState<any[]>([]);
 
@@ -43,15 +46,22 @@ export default function PokemonInfo({
         const data = await res.json();
         
         if (isMounted) {
-          if (activeForm !== "base") {
-            const url = isShiny 
-              ? (data.sprites.other["official-artwork"].front_shiny || data.sprites.front_shiny)
-              : (data.sprites.other["official-artwork"].front_default || data.sprites.front_default);
-            setDynamicSprite(url);
-          } else {
-            setDynamicSprite(null);
-          }
+          // Salva os sprites e os Base Stats para cálculo imediato
+          setFormSprites({
+            default: data.sprites.other["official-artwork"]?.front_default || data.sprites.front_default,
+            shiny: data.sprites.other["official-artwork"]?.front_shiny || data.sprites.front_shiny
+          });
+          
+          setDynamicStats({
+            hp: data.stats.find((s: any) => s.stat.name === 'hp')?.base_stat,
+            atk: data.stats.find((s: any) => s.stat.name === 'attack')?.base_stat,
+            def: data.stats.find((s: any) => s.stat.name === 'defense')?.base_stat,
+            spa: data.stats.find((s: any) => s.stat.name === 'special-attack')?.base_stat,
+            spd: data.stats.find((s: any) => s.stat.name === 'special-defense')?.base_stat,
+            spe: data.stats.find((s: any) => s.stat.name === 'speed')?.base_stat,
+          });
 
+          // Habilidades
           const abilitiesWithDetails = await Promise.all(
             data.abilities.map(async (a: any) => {
               try {
@@ -59,7 +69,6 @@ export default function PokemonInfo({
                 const abilityData = await abilityRes.json();
                 const effectEntry = abilityData.effect_entries.find((e: any) => e.language.name === "en");
                 const shortEffect = effectEntry ? effectEntry.short_effect : "Sem descrição disponível.";
-                
                 return {
                   id: abilityData.id,
                   name: a.ability.name.replace(/-/g, " "),
@@ -85,19 +94,12 @@ export default function PokemonInfo({
               setSelectedAbility(abilitiesWithDetails[0]);
             } else {
               const isValidForForm = abilitiesWithDetails.some(ab => ab.name.toLowerCase() === selectedAbility.name?.toLowerCase());
-              if (!isValidForForm && abilitiesWithDetails.length > 0) {
-                 setSelectedAbility(abilitiesWithDetails[0]); 
-              } else {
-                 const fullAbility = abilitiesWithDetails.find(ab => ab.name.toLowerCase() === selectedAbility.name?.toLowerCase());
-                 if (fullAbility && !selectedAbility.description) {
-                     setSelectedAbility(fullAbility); 
-                 }
-              }
+              if (!isValidForForm && abilitiesWithDetails.length > 0) setSelectedAbility(abilitiesWithDetails[0]); 
             }
           }
         }
       } catch (err) {
-        console.error("Erro ao buscar a forma/habilidades:", err);
+        console.error("Erro ao buscar dados:", err);
       } finally {
         if (isMounted) setLoadingSprite(false);
       }
@@ -105,16 +107,17 @@ export default function PokemonInfo({
     
     fetchData();
     return () => { isMounted = false; };
-  }, [activeForm, isShiny, pokemon.name]);
+  }, [activeForm, pokemon.name]); // isShiny NÃO é dependência
 
-  const sprite = dynamicSprite || (isShiny ? (pokemon.sprite_shiny || pokemon.sprite_default) : pokemon.sprite_default);
+  const sprite = isShiny 
+    ? (formSprites.shiny || pokemon.sprite_shiny || pokemon.sprite_default) 
+    : (formSprites.default || pokemon.sprite_default);
 
   return (
     <div className="flex flex-col items-center gap-5 p-5 sm:p-6 bg-gray-800 rounded-3xl border-4 border-gray-950 w-full shadow-neo animate-fade-in">
       
       {/* PAINEL DO SPRITE */}
       <div className="w-full h-44 sm:h-52 flex items-center justify-center bg-gray-300 rounded-2xl border-4 border-gray-950 relative shadow-inner overflow-hidden">
-        {/* Marca d'água de grade no fundo */}
         <div className="absolute inset-0 bg-[linear-gradient(rgba(0,0,0,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(0,0,0,0.05)_1px,transparent_1px)] bg-[size:16px_16px] pointer-events-none" />
         
         {activeForm === "mega" && (
@@ -130,7 +133,7 @@ export default function PokemonInfo({
         )}
       </div>
 
-      {/* BOTÕES DE FORMA (SHINY / MEGA) */}
+      {/* BOTÕES DE FORMA */}
       <div className="flex gap-3 w-full">
         <button 
           onClick={toggleShiny} 
@@ -204,8 +207,7 @@ export default function PokemonInfo({
           <label className="text-[11px] text-gray-400 font-black uppercase tracking-widest mb-1.5 ml-1">Level</label>
           <input 
             type="number" 
-            min="1" 
-            max="100" 
+            min="1" max="100" 
             value={level} 
             onChange={(e) => setLevel(Number(e.target.value) || 1)} 
             className="bg-gray-900 border-4 border-gray-950 rounded-xl p-3 text-white text-base text-center font-pixel outline-none focus:border-[#00E5FF] transition-colors shadow-inner w-full" 
@@ -230,17 +232,21 @@ export default function PokemonInfo({
       {/* STATS GRID */}
       <div className="grid grid-cols-2 gap-3 w-full mt-2">
         {['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map(stat => {
-          const isBuffed = nature.plus === stat;
-          const isNerfed = nature.minus === stat;
-          const textColor = isBuffed ? "text-[#00E5FF]" : isNerfed ? "text-poke-red" : "text-white";
+          const naturePlus = (typeof nature === 'object' ? nature.plus : null) === stat;
+          const natureMinus = (typeof nature === 'object' ? nature.minus : null) === stat;
+          const textColor = naturePlus ? "text-[#00E5FF]" : natureMinus ? "text-poke-red" : "text-white";
+          
+          // O Base Stat real, ou da API (Mega Form) ou do objeto Base do Banco
+          const actualBaseStat = dynamicStats ? dynamicStats[stat] : pokemon[`base_${stat}`];
           
           return (
             <div key={stat} className="bg-gray-900 px-4 py-3 border-4 border-gray-950 rounded-2xl flex justify-between items-center shadow-neo">
               <span className="uppercase text-gray-500 font-black text-[10px] tracking-widest">{stat}</span>
               <span className={`font-pixel text-sm flex items-center gap-1.5 ${textColor}`}>
-                {calculateStat(stat)} 
-                {isBuffed && <ArrowUp size={14} className="text-[#00E5FF]" strokeWidth={4} />} 
-                {isNerfed && <ArrowDown size={14} className="text-poke-red" strokeWidth={4} />}
+                {/* Aqui chamamos calculateStat injetando a Base Stat real, então atualiza NA HORA */}
+                {calculateStat(stat, actualBaseStat)} 
+                {naturePlus && <ArrowUp size={14} className="text-[#00E5FF]" strokeWidth={4} />} 
+                {natureMinus && <ArrowDown size={14} className="text-poke-red" strokeWidth={4} />}
               </span>
             </div>
           );

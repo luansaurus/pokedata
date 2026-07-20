@@ -38,6 +38,21 @@ const getNatureMod = (nature: string, stat: string) => {
   return n.up === stat ? 1 : n.down === stat ? -1 : 0;
 };
 
+// Nova Função de Cálculo Real
+const calculateFinalStat = (statKey: string, base: number, ev: number, iv: number, level: number, natureName: string) => {
+  if (statKey === "hp") {
+    if (base === 1) return 1; // Shedinja
+    return Math.floor(((2 * base + iv + Math.floor(ev / 4)) * level) / 100) + level + 10;
+  }
+  
+  let stat = Math.floor(((2 * base + iv + Math.floor(ev / 4)) * level) / 100) + 5;
+  const mod = getNatureMod(natureName, statKey);
+  if (mod === 1) stat = Math.floor(stat * 1.1);
+  if (mod === -1) stat = Math.floor(stat * 0.9);
+  
+  return stat;
+};
+
 interface TeamSlotProps {
   pokemon: any;
   onEdit: () => void;
@@ -53,8 +68,15 @@ export default function TeamSlot({ pokemon, onEdit, onRemove, onUpdate }: TeamSl
 
   const activeForm = pokemon.build?.activeForm || pokemon.active_form || "base";
   const isShiny = pokemon.build?.isShiny ?? pokemon.is_shiny ?? false;
-  const nature = typeof pokemon.nature === 'object' ? pokemon.nature.name : (pokemon.nature || "Hardy");
   
+  // Pegando a natureza e nível do banco (ou fallback)
+  const nature = typeof pokemon.nature === 'object' ? pokemon.nature.name : (pokemon.nature || "Hardy");
+  const level = pokemon.level || 50;
+  
+  // Pegando EVs e IVs do banco para cálculo real
+  const evs = pokemon.evs || { hp: pokemon.ev_hp||0, atk: pokemon.ev_atk||0, def: pokemon.ev_def||0, spa: pokemon.ev_spa||0, spd: pokemon.ev_spd||0, spe: pokemon.ev_spe||0 };
+  const ivs = pokemon.ivs || { hp: pokemon.iv_hp||31, atk: pokemon.iv_atk||31, def: pokemon.iv_def||31, spa: pokemon.iv_spa||31, spd: pokemon.iv_spd||31, spe: pokemon.iv_spe||31 };
+
   const rawTypes = pokemon.types || pokemon.pokemon_type || [];
   const baseTypes = rawTypes.map((t: any) => {
     if (!t) return "";
@@ -63,16 +85,17 @@ export default function TeamSlot({ pokemon, onEdit, onRemove, onUpdate }: TeamSl
   }).filter(Boolean);
 
   const baseStats = {
-    hp: pokemon.base_hp ?? pokemon.hp ?? pokemon.stats?.hp ?? "--",
-    atk: pokemon.base_atk ?? pokemon.atk ?? pokemon.stats?.atk ?? "--",
-    def: pokemon.base_def ?? pokemon.def ?? pokemon.stats?.def ?? "--",
-    spa: pokemon.base_spa ?? pokemon.spa ?? pokemon.stats?.spa ?? "--",
-    spd: pokemon.base_spd ?? pokemon.spd ?? pokemon.stats?.spd ?? "--",
-    spe: pokemon.base_spe ?? pokemon.spe ?? pokemon.stats?.spe ?? "--",
+    hp: pokemon.base_hp ?? pokemon.hp ?? pokemon.stats?.hp ?? 0,
+    atk: pokemon.base_atk ?? pokemon.atk ?? pokemon.stats?.atk ?? 0,
+    def: pokemon.base_def ?? pokemon.def ?? pokemon.stats?.def ?? 0,
+    spa: pokemon.base_spa ?? pokemon.spa ?? pokemon.stats?.spa ?? 0,
+    spd: pokemon.base_spd ?? pokemon.spd ?? pokemon.stats?.spd ?? 0,
+    spe: pokemon.base_spe ?? pokemon.spe ?? pokemon.stats?.spe ?? 0,
   };
 
-  const stats = formData?.stats || baseStats;
   const currentTypes = formData?.types || baseTypes;
+  // Usamos os Base Stats dinâmicos se ele mudar de forma (ex: Mega)
+  const actualBaseStats = formData?.stats || baseStats;
 
   useEffect(() => {
     if (pokemon.ability) setLocalAbility(pokemon.ability);
@@ -198,11 +221,13 @@ export default function TeamSlot({ pokemon, onEdit, onRemove, onUpdate }: TeamSl
     });
   };
 
-  const renderStat = (label: string, key: string, val: any) => {
+  const renderStat = (label: string, key: string, baseStat: number) => {
+    const finalStatValue = calculateFinalStat(key, baseStat, evs[key]||0, ivs[key]||31, level, nature);
     const mod = getNatureMod(nature, key);
+    
     return (
       <span className="text-gray-500 flex items-center gap-0.5 justify-center font-bold">
-        {label}: <span className={`font-pixel text-[9px] ${mod === 1 ? 'text-red-400' : mod === -1 ? 'text-[#00E5FF]' : 'text-white'}`}>{val}</span>
+        {label}: <span className={`font-pixel text-[9px] ${mod === 1 ? 'text-red-400' : mod === -1 ? 'text-[#00E5FF]' : 'text-white'}`}>{finalStatValue}</span>
         {mod === 1 && <span className="text-[7px] text-red-400 -ml-0.5">▲</span>}
         {mod === -1 && <span className="text-[7px] text-[#00E5FF] -ml-0.5">▼</span>}
       </span>
@@ -274,14 +299,14 @@ export default function TeamSlot({ pokemon, onEdit, onRemove, onUpdate }: TeamSl
           )}
         </div>
 
-        {/* Stats Grid */}
+        {/* Stats Grid - AGORA COM CÁLCULO REAL */}
         <div className="grid grid-cols-3 gap-x-1 gap-y-1 text-[8px] bg-gray-950 p-1.5 rounded-xl border-2 border-gray-900 w-full shadow-inner">
-          {renderStat("HP", "hp", stats.hp)}
-          {renderStat("Atk", "atk", stats.atk)}
-          {renderStat("Def", "def", stats.def)}
-          {renderStat("SpA", "spa", stats.spa)}
-          {renderStat("SpD", "spd", stats.spd)}
-          {renderStat("Spe", "spe", stats.spe)}
+          {renderStat("HP", "hp", actualBaseStats.hp)}
+          {renderStat("Atk", "atk", actualBaseStats.atk)}
+          {renderStat("Def", "def", actualBaseStats.def)}
+          {renderStat("SpA", "spa", actualBaseStats.spa)}
+          {renderStat("SpD", "spd", actualBaseStats.spd)}
+          {renderStat("Spe", "spe", actualBaseStats.spe)}
         </div>
         
         {/* Botões de Ação Inferiores */}
@@ -294,7 +319,7 @@ export default function TeamSlot({ pokemon, onEdit, onRemove, onUpdate }: TeamSl
           </button>
           
           <p className="text-[9px] font-black text-gray-400 capitalize bg-gray-900 px-2 py-1.5 rounded-xl border-2 border-gray-950 shadow-inner flex items-center justify-center flex-1">
-            {nature}
+            {nature} LVL {level}
           </p>
           
           <button 

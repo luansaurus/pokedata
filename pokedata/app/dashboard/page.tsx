@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 import { Loader2, Zap, Shield, Heart, Search } from "lucide-react";
 import Header from "../../components/Header";
+import Link from "next/link";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -81,35 +82,36 @@ export default function DashboardPage() {
         </div>
 
         {/* Cards de Estatística */}
-<div className="grid grid-cols-1 md:grid-cols-3 gap-4"> {/* Reduzi o gap e o padding abaixo */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           
-  <div className="bg-gray-800 border-4 border-gray-950 rounded-2xl p-5 shadow-neo hover:-translate-y-1 transition-all"> 
-    <div className="flex items-center gap-2 mb-3">
-      <Zap size={18} style={{ color: themeColor }} />
-      <h3 className="font-black text-[10px] uppercase tracking-widest text-gray-400">Suas Equipes</h3>
-    </div>
-    <p className="text-4xl font-pixel text-white mb-1">{teamsCount}</p>
-    <p className="text-[10px] text-gray-500 font-bold">Equipes táticas.</p>
-  </div>
+          <Link href="/team-builder" className="bg-gray-800 border-4 border-gray-950 rounded-2xl p-5 shadow-neo hover:-translate-y-1 transition-all cursor-pointer hover:border-[#00E5FF]"> 
+            <div className="flex items-center gap-2 mb-3">
+              <Zap size={18} style={{ color: themeColor }} />
+              <h3 className="font-black text-[10px] uppercase tracking-widest text-gray-400">Suas Equipes</h3>
+            </div>
+            <p className="text-4xl font-pixel text-white mb-1">{teamsCount}</p>
+            <p className="text-[10px] text-gray-500 font-bold">Equipes táticas.</p>
+          </Link>
 
-  <div className="bg-gray-800 border-4 border-gray-950 rounded-2xl p-5 shadow-neo hover:-translate-y-1 transition-all">
-    <div className="flex items-center gap-2 mb-3">
-      <Shield size={18} style={{ color: themeColor }} />
-      <h3 className="font-black text-[10px] uppercase tracking-widest text-gray-400">Pokédex</h3>
-    </div>
-    <p className="text-4xl font-pixel text-white mb-1">0</p>
-    <p className="text-[10px] text-gray-500 font-bold">Pokémon capturados.</p>
-  </div>
+          <Link href="/home-organizer" className="bg-gray-800 border-4 border-gray-950 rounded-2xl p-5 shadow-neo hover:-translate-y-1 transition-all cursor-pointer hover:border-[#00E5FF]">
+            <div className="flex items-center gap-2 mb-3">
+              <Shield size={18} style={{ color: themeColor }} />
+              <h3 className="font-black text-[10px] uppercase tracking-widest text-gray-400">Pokédex</h3>
+            </div>
+            <p className="text-4xl font-pixel text-white mb-1">0</p>
+            <p className="text-[10px] text-gray-500 font-bold">Pokémon capturados.</p>
+          </Link>
 
-  <div className="bg-gray-800 border-4 border-gray-950 rounded-2xl p-5 shadow-neo hover:-translate-y-1 transition-all">
-    <div className="flex items-center gap-2 mb-3">
-      <Heart size={18} style={{ color: themeColor }} />
-      <h3 className="font-black text-[10px] uppercase tracking-widest text-gray-400">Parceiro</h3>
-    </div>
-    <p className="text-xl font-black capitalize text-white mb-1 truncate">{favoriteName}</p>
-    <p className="text-[10px] text-gray-500 font-bold">O guia do seu time.</p>
-  </div>
-</div>
+          <Link href="/profile" className="bg-gray-800 border-4 border-gray-950 rounded-2xl p-5 shadow-neo hover:-translate-y-1 transition-all cursor-pointer hover:border-[#00E5FF]">
+            <div className="flex items-center gap-2 mb-3">
+              <Heart size={18} style={{ color: themeColor }} />
+              <h3 className="font-black text-[10px] uppercase tracking-widest text-gray-400">Parceiro</h3>
+            </div>
+            <p className="text-xl font-black capitalize text-white mb-1 truncate">{favoriteName}</p>
+            <p className="text-[10px] text-gray-500 font-bold">O guia do seu time.</p>
+          </Link>
+          
+        </div>
     </main>
     </div>
   );

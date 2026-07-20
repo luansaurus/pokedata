@@ -58,10 +58,26 @@ export default function TeamBuilderPage() {
   const [teamToDelete, setTeamToDelete] = useState<string | null>(null);
   const [notification, setNotification] = useState<{ message: string, type: 'success' | 'error' } | null>(null);
 
+  // CONTROLE DE ALTERAÇÕES NÃO SALVAS
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [showUnsavedModal, setShowUnsavedModal] = useState(false);
+
   const showNotification = (message: string, type: 'success' | 'error') => {
     setNotification({ message, type });
     setTimeout(() => setNotification(null), 3500);
   };
+
+  // Previne recarregar a página / fechar aba se houver alterações não salvas
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (hasUnsavedChanges) {
+        e.preventDefault();
+        e.returnValue = ''; // Exige confirmação nativa do browser
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedChanges]);
 
   useEffect(() => {
     const fetchUserTeams = async () => {
@@ -210,6 +226,7 @@ export default function TeamBuilderPage() {
       });
       
       setTeamMembers(newTeamMembers);
+      setHasUnsavedChanges(false); // Resetando alterações após salvar
       showNotification("Equipe salva com sucesso!", "success");
       setViewMode("dashboard");
     } catch (err) {
@@ -236,6 +253,7 @@ export default function TeamBuilderPage() {
     setTeamDescription(team.description || "");
     setSelectedFormat(team.format || dbGames[0]?.api_name);
     setThemeColor(team.theme_color || "normal");
+    setHasUnsavedChanges(false); // Reset inicial ao abrir o time
     
     const loadedMembers: any[] = [null, null, null, null, null, null]; 
     
@@ -294,12 +312,14 @@ export default function TeamBuilderPage() {
     setTeamDescription("");
     setThemeColor("normal");
     setTeamMembers([null, null, null, null, null, null]);
+    setHasUnsavedChanges(false);
     setViewMode("editor");
   };
 
   const handleFormatChange = (val: string) => {
     setSelectedFormat(val);
     localStorage.setItem("team_builder_format", val);
+    setHasUnsavedChanges(true);
   };
 
   const handleSlotClick = (index: number) => {
@@ -317,6 +337,7 @@ export default function TeamBuilderPage() {
     const newTeam = [...teamMembers];
     newTeam[index] = null;
     setTeamMembers(newTeam);
+    setHasUnsavedChanges(true);
   };
 
   const handleSelectPokemon = (pokemon: any) => {
@@ -337,6 +358,23 @@ export default function TeamBuilderPage() {
     setTeamMembers(newTeam);
     setIsSelectorOpen(false);
     setActiveSlotIndex(null);
+    setHasUnsavedChanges(true);
+  };
+
+  // Função para lidar com clique no botão Voltar
+  const handleBackToDashboard = () => {
+    if (hasUnsavedChanges) {
+      setShowUnsavedModal(true);
+    } else {
+      setViewMode("dashboard");
+    }
+  };
+
+  // Descarta as alterações e volta ao painel
+  const confirmDiscardChanges = () => {
+    setHasUnsavedChanges(false);
+    setShowUnsavedModal(false);
+    setViewMode("dashboard");
   };
 
   const selectedGameObj = dbGames.find(g => g.api_name === selectedFormat);
@@ -359,6 +397,7 @@ export default function TeamBuilderPage() {
         />
       )}
 
+      {/* Modal de Exclusão de Time */}
       {teamToDelete && (
         <div className="fixed inset-0 z-50 bg-gray-950/80 flex items-center justify-center p-4 animate-fade-in backdrop-blur-sm">
           <div className="bg-gray-800 border-4 border-gray-950 p-8 rounded-3xl max-w-sm w-full text-center shadow-neo">
@@ -370,6 +409,27 @@ export default function TeamBuilderPage() {
             <div className="flex gap-3">
               <button onClick={() => setTeamToDelete(null)} className="flex-1 py-3 bg-gray-700 border-4 border-gray-950 text-white font-black uppercase tracking-wider rounded-xl hover:bg-gray-600 transition-all shadow-neo active:translate-y-1 active:shadow-none">Cancelar</button>
               <button onClick={confirmDeleteTeam} className="flex-1 py-3 bg-red-600 border-4 border-gray-950 text-white font-black uppercase tracking-wider rounded-xl hover:bg-red-500 transition-all shadow-neo active:translate-y-1 active:shadow-none">Excluir</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Alterações Não Salvas */}
+      {showUnsavedModal && (
+        <div className="fixed inset-0 z-50 bg-gray-950/80 flex items-center justify-center p-4 animate-fade-in backdrop-blur-sm">
+          <div className="bg-gray-800 border-4 border-gray-950 p-8 rounded-3xl max-w-sm w-full text-center shadow-neo">
+            <div className="bg-yellow-500 border-4 border-gray-950 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner">
+              <AlertTriangle className="w-10 h-10 text-gray-950" />
+            </div>
+            <h3 className="text-2xl font-black uppercase tracking-widest text-white mb-2">Atenção!</h3>
+            <p className="text-gray-400 text-sm mb-8 font-bold">Você tem alterações não salvas. Deseja sair e descartá-las?</p>
+            <div className="flex flex-col gap-3">
+              <button onClick={() => setShowUnsavedModal(false)} className="w-full py-3 bg-blue-600 border-4 border-gray-950 text-white font-black uppercase tracking-wider rounded-xl hover:bg-blue-500 transition-all shadow-neo active:translate-y-1 active:shadow-none">
+                Continuar Editando
+              </button>
+              <button onClick={confirmDiscardChanges} className="w-full py-3 bg-gray-700 border-4 border-gray-950 text-red-400 font-black uppercase tracking-wider rounded-xl hover:bg-gray-600 transition-all shadow-neo active:translate-y-1 active:shadow-none">
+                Sair sem Salvar
+              </button>
             </div>
           </div>
         </div>
@@ -459,7 +519,7 @@ export default function TeamBuilderPage() {
             <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6 border-4 border-gray-950 bg-gray-800 p-6 rounded-3xl shadow-neo">
               
               <div className="flex-1 w-full flex flex-col gap-5">
-                <button onClick={() => setViewMode("dashboard")} className="text-gray-400 hover:text-white flex items-center gap-2 text-[11px] font-black uppercase tracking-widest transition-colors w-max bg-gray-950 border-2 border-gray-900 px-4 py-2 rounded-xl shadow-inner hover:bg-gray-900 active:translate-y-0.5">
+                <button onClick={handleBackToDashboard} className="text-gray-400 hover:text-white flex items-center gap-2 text-[11px] font-black uppercase tracking-widest transition-colors w-max bg-gray-950 border-2 border-gray-900 px-4 py-2 rounded-xl shadow-inner hover:bg-gray-900 active:translate-y-0.5">
                   <ArrowLeft size={16} /> Voltar aos Times
                 </button>
                 
@@ -469,7 +529,7 @@ export default function TeamBuilderPage() {
                     <input 
                       type="text" 
                       value={teamName} 
-                      onChange={(e) => setTeamName(e.target.value)} 
+                      onChange={(e) => { setTeamName(e.target.value); setHasUnsavedChanges(true); }} 
                       className="bg-transparent text-xl md:text-2xl font-black uppercase tracking-wider text-white w-full outline-none placeholder-gray-600" 
                       placeholder="NOME DO TIME..." 
                     />
@@ -479,7 +539,7 @@ export default function TeamBuilderPage() {
                     <AlignLeft size={20} className="text-gray-500 mt-0.5 shrink-0" />
                     <textarea 
                       value={teamDescription} 
-                      onChange={(e) => setTeamDescription(e.target.value)} 
+                      onChange={(e) => { setTeamDescription(e.target.value); setHasUnsavedChanges(true); }} 
                       className="bg-transparent text-sm font-bold text-gray-300 w-full outline-none placeholder-gray-600 resize-none h-16 custom-scrollbar leading-relaxed" 
                       placeholder="Anotações, estratégias ou detalhes..." 
                     />
@@ -509,7 +569,7 @@ export default function TeamBuilderPage() {
                         {Object.keys(TYPE_COLORS).map(type => (
                           <button 
                             key={type} 
-                            onClick={() => { setThemeColor(type); setIsThemeDropdownOpen(false); }}
+                            onClick={() => { setThemeColor(type); setHasUnsavedChanges(true); setIsThemeDropdownOpen(false); }}
                             className={`flex items-center gap-2 px-3 py-2 rounded-xl transition-colors border-2 ${themeColor === type ? "bg-gray-800 border-gray-700" : "border-transparent hover:bg-gray-800"}`}
                           >
                             <div className="w-3.5 h-3.5 rounded-full border border-gray-950 shadow-inner" style={{ backgroundColor: TYPE_COLORS[type] }} />
@@ -586,6 +646,7 @@ export default function TeamBuilderPage() {
                             const optimisticTeam = [...teamMembers];
                             optimisticTeam[index] = updated;
                             setTeamMembers(optimisticTeam);
+                            setHasUnsavedChanges(true); // Marca alteração ao atualizar Slot
 
                             if (currentTeamId) {
                                try {
@@ -627,6 +688,7 @@ export default function TeamBuilderPage() {
                 selectedFormat={selectedFormat} 
                 onClose={() => { setIsEditorOpen(false); setActiveSlotIndex(null); }} 
                 onSave={async (updatedPokemon: any) => { 
+                    setHasUnsavedChanges(true); // Marca alteração ao editar o Pokémon
                     let tId = currentTeamId;
                     
                     if (!tId) {
@@ -661,7 +723,7 @@ export default function TeamBuilderPage() {
             )}
 
             {isRandomizerOpen && (
-              <TeamRandomizerModal selectedFormat={selectedFormat} currentTeam={teamMembers} onClose={() => setIsRandomizerOpen(false)} onApply={(newTeam:any) => { setTeamMembers(newTeam); setIsRandomizerOpen(false); }} />
+              <TeamRandomizerModal selectedFormat={selectedFormat} currentTeam={teamMembers} onClose={() => setIsRandomizerOpen(false)} onApply={(newTeam:any) => { setTeamMembers(newTeam); setHasUnsavedChanges(true); setIsRandomizerOpen(false); }} />
             )}
           </div>
         )}
