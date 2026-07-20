@@ -15,10 +15,12 @@ export default function TeamRandomizerModal({ selectedFormat, currentTeam, onClo
   const [types, setTypes] = useState<any[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
+  
   const [filters, setFilters] = useState({
     type_id: null as number | null,
     includeLegendaries: false,
     noDuplicateEvolutionLine: true,
+    onlyFullyEvolved: true, // <-- NOVO FILTRO ATIVADO POR PADRÃO
   });
 
   useEffect(() => {
@@ -39,20 +41,13 @@ export default function TeamRandomizerModal({ selectedFormat, currentTeam, onClo
     setIsGenerating(true);
 
     try {
-      const { data: gameData } = await supabase
-        .from("games")
-        .select("version_group")
-        .eq("api_name", selectedFormat)
-        .maybeSingle();
-
+      // 1. Busca os Pokémon válidos para a Dex selecionada
+      const { data: gameData } = await supabase.from("games").select("version_group").eq("api_name", selectedFormat).maybeSingle();
       if (!gameData) throw new Error("Formato inválido.");
 
-      const { data: dexEntries } = await supabase
-        .from("game_pokedexes")
-        .select("id")
-        .eq("version_group_name", gameData.version_group);
-
+      const { data: dexEntries } = await supabase.from("game_pokedexes").select("id").eq("version_group_name", gameData.version_group);
       if (!dexEntries || dexEntries.length === 0) throw new Error("Pokédex não encontrada.");
+      
       const dexIds = dexEntries.map(d => d.id);
 
       let query = supabase
@@ -66,6 +61,7 @@ export default function TeamRandomizerModal({ selectedFormat, currentTeam, onClo
         `)
         .in("pokedex_id", dexIds);
 
+      // Filtro de Tipagem nativo do banco
       if (filters.type_id) {
           const { data: typeIds } = await supabase.from("pokemon_type").select("pokemon_id").eq("type_id", filters.type_id);
           const pIds = typeIds?.map(t => t.pokemon_id) || [];
@@ -77,21 +73,96 @@ export default function TeamRandomizerModal({ selectedFormat, currentTeam, onClo
 
       let filtered = dexPokemon?.map((item: any) => item.pokemon).filter((p) => p !== null) || [];
 
+      // Filtro de Lendários
       if (!filters.includeLegendaries) {
         filtered = filtered.filter((p) => !p.is_legendary && !p.is_mythical);
       }
 
-      let finalSelection: any[] = [];
-      const seenSpecies = new Set();
+      // Embaralha o array completo
       const shuffled = filtered.sort(() => 0.5 - Math.random());
 
-      for (const p of shuffled) {
-        const speciesId = p.base_species_id || p.id;
-        if (filters.noDuplicateEvolutionLine && seenSpecies.has(speciesId)) continue;
+      let finalSelection: any[] = [];
+      const seenSpecies = new Set();
+      let currentIndex = 0;
 
-        finalSelection.push(p);
-        seenSpecies.add(speciesId);
-        if (finalSelection.length === 6) break;
+      // Caches locais para não consultar a mesma linha evolutiva duas vezes na mesma geração
+      const speciesCache = new Map();
+      const chainCache = new Map();
+
+      // FUNÇÃO: Busca na PokéAPI e verifica se é o estágio final da árvore
+      const checkIsFullyEvolved = async (speciesId: number) => {
+          try {
+              let speciesData = speciesCache.get(speciesId);
+              if (!speciesData) {
+                  const res = await fetch(`https://pokeapi.co/api/v2/pokemon-species/${speciesId}/`);
+                  if (!res.ok) return true; // Se falhar, aprovamos por segurança
+                  speciesData = await res.json();
+                  speciesCache.set(speciesId, speciesData);
+              }
+
+              const chainUrl = speciesData.evolution_chain.url;
+              let chainData = chainCache.get(chainUrl);
+              if (!chainData) {
+                  const res = await fetch(chainUrl);
+                  if (!res.ok) return true;
+                  chainData = await res.json();
+                  chainCache.set(chainUrl, chainData);
+              }
+
+              let isLeaf = false;
+              // Navega pela árvore procurando onde o Pokémon atual se encaixa
+              const checkLeaf = (node: any) => {
+                  if (node.species.name === speciesData.name) {
+                      // Se não tem 'evolves_to' ou está vazio, é o último estágio!
+                      if (!node.evolves_to || node.evolves_to.length === 0) {
+                          isLeaf = true;
+                      }
+                  } else if (node.evolves_to && node.evolves_to.length > 0) {
+                      node.evolves_to.forEach((n: any) => checkLeaf(n));
+                  }
+              };
+              
+              checkLeaf(chainData.chain);
+              return isLeaf;
+          } catch (e) {
+              return true; // Se a API cair no meio, não travamos o usuário
+          }
+      };
+
+      // Processamento em lotes (Para não travar a API com 50 requests simultâneos)
+      while (finalSelection.length < 6 && currentIndex < shuffled.length) {
+          const needed = 6 - finalSelection.length;
+          // Se estamos filtrando evolução, pegamos um lote maior prevendo que muitos serão descartados
+          const batchSize = filters.onlyFullyEvolved ? needed * 3 : needed; 
+          const batch = shuffled.slice(currentIndex, currentIndex + batchSize);
+          currentIndex += batchSize;
+
+          if (batch.length === 0) break;
+
+          // Processa o lote em paralelo para máxima velocidade
+          const results = await Promise.all(batch.map(async (p) => {
+              const speciesId = p.base_species_id || p.id;
+              
+              if (filters.noDuplicateEvolutionLine && seenSpecies.has(speciesId)) return null;
+
+              if (filters.onlyFullyEvolved) {
+                  const isLeaf = await checkIsFullyEvolved(speciesId);
+                  if (!isLeaf) return null; // Não é estágio final? Descartado!
+              }
+
+              return p;
+          }));
+
+          // Adiciona os aprovados ao time
+          for (const p of results) {
+              if (p && finalSelection.length < 6) {
+                  const speciesId = p.base_species_id || p.id;
+                  if (filters.noDuplicateEvolutionLine && seenSpecies.has(speciesId)) continue;
+                  
+                  finalSelection.push(p);
+                  seenSpecies.add(speciesId);
+              }
+          }
       }
 
       if (finalSelection.length === 0) {
@@ -121,7 +192,7 @@ export default function TeamRandomizerModal({ selectedFormat, currentTeam, onClo
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-gray-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[100] bg-gray-950/90 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-gray-800 border-4 border-gray-950 w-full max-w-2xl rounded-3xl shadow-neo p-6 md:p-8 animate-fade-in">
         
         {confirmOverwrite ? (
@@ -140,7 +211,7 @@ export default function TeamRandomizerModal({ selectedFormat, currentTeam, onClo
           <>
             <div className="flex justify-between items-center mb-8 pb-4 border-b-4 border-gray-950/20">
               <h2 className="text-2xl font-black uppercase tracking-widest text-white flex items-center gap-3">
-                <Dices className="text-emerald-500" size={28} /> Randomizador
+                <Dices className="text-[#00E5FF]" size={28} /> Randomizador
               </h2>
               <button onClick={onClose} className="p-2 bg-gray-950 border-2 border-gray-800 rounded-xl hover:bg-red-600 hover:border-gray-950 transition-colors">
                 <X size={20} strokeWidth={3} />
@@ -155,29 +226,38 @@ export default function TeamRandomizerModal({ selectedFormat, currentTeam, onClo
                     <div className="grid grid-cols-6 sm:grid-cols-9 gap-2">
                         {types.map(t => (
                             <button key={t.id} onClick={() => setFilters({...filters, type_id: filters.type_id === t.id ? null : t.id})} 
-                                className={`p-2 rounded-lg border-4 transition-all ${filters.type_id === t.id ? "border-[#00E5FF] bg-gray-900" : "border-gray-950 bg-gray-900"} shadow-neo active:translate-y-0.5`}>
+                                className={`p-2 rounded-lg border-4 transition-all ${filters.type_id === t.id ? "border-[#00E5FF] bg-gray-900 shadow-neo" : "border-gray-950 bg-gray-900"} active:translate-y-0.5`}>
                                 <img src={t.icon} className="w-5 h-5 mx-auto" />
                             </button>
                         ))}
                     </div>
                 </div>
 
-                <div className="bg-gray-950 border-4 border-gray-900 rounded-2xl p-4 grid grid-cols-1 gap-4 shadow-inner">
-                    <label className="flex items-center gap-3 text-white font-black text-xs uppercase tracking-widest cursor-pointer">
-                        <input type="checkbox" checked={filters.includeLegendaries} onChange={e => setFilters({...filters, includeLegendaries: e.target.checked})} className="accent-[#00E5FF] w-5 h-5" />
-                        Incluir Lendários e Míticos
+                <div className="bg-gray-950 border-4 border-gray-900 rounded-2xl p-5 grid grid-cols-1 gap-5 shadow-inner">
+                    
+                    {/* NOVO FILTRO DE ESTÁGIO FINAL */}
+                    <label className="flex items-center gap-4 text-white font-black text-xs sm:text-sm uppercase tracking-widest cursor-pointer hover:text-[#00E5FF] transition-colors">
+                        <input type="checkbox" checked={filters.onlyFullyEvolved} onChange={e => setFilters({...filters, onlyFullyEvolved: e.target.checked})} className="accent-[#00E5FF] w-6 h-6 border-2 border-gray-950 cursor-pointer" />
+                        Apenas Estágio Final <span className="text-[9px] text-gray-500 font-bold ml-auto">(Sem Pré-Evoluções)</span>
                     </label>
-                    <label className="flex items-center gap-3 text-white font-black text-xs uppercase tracking-widest cursor-pointer">
-                        <input type="checkbox" checked={filters.noDuplicateEvolutionLine} onChange={e => setFilters({...filters, noDuplicateEvolutionLine: e.target.checked})} className="accent-[#00E5FF] w-5 h-5" />
+                    
+                    <label className="flex items-center gap-4 text-white font-black text-xs sm:text-sm uppercase tracking-widest cursor-pointer hover:text-[#00E5FF] transition-colors">
+                        <input type="checkbox" checked={filters.noDuplicateEvolutionLine} onChange={e => setFilters({...filters, noDuplicateEvolutionLine: e.target.checked})} className="accent-[#00E5FF] w-6 h-6 border-2 border-gray-950 cursor-pointer" />
                         Não repetir linha evolutiva
                     </label>
+
+                    <label className="flex items-center gap-4 text-white font-black text-xs sm:text-sm uppercase tracking-widest cursor-pointer hover:text-[#00E5FF] transition-colors">
+                        <input type="checkbox" checked={filters.includeLegendaries} onChange={e => setFilters({...filters, includeLegendaries: e.target.checked})} className="accent-[#00E5FF] w-6 h-6 border-2 border-gray-950 cursor-pointer" />
+                        Incluir Lendários e Míticos
+                    </label>
+
                 </div>
             </div>
 
             <button 
                 onClick={handleRandomize} 
                 disabled={isGenerating} 
-                className="w-full mt-8 bg-emerald-500 border-4 border-gray-950 py-4 rounded-2xl font-black text-gray-950 uppercase tracking-widest text-sm hover:bg-emerald-400 transition-all shadow-neo active:translate-y-1 active:shadow-none disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="w-full mt-8 bg-[#00E5FF] border-4 border-gray-950 py-4 rounded-2xl font-black text-gray-950 uppercase tracking-widest text-sm hover:bg-cyan-400 transition-all shadow-neo active:translate-y-1 active:shadow-none disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {isGenerating ? <><Loader2 className="animate-spin" size={20} /> Sorteando...</> : <><Zap size={18} /> Gerar Time Aleatório</>}
             </button>

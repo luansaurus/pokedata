@@ -10,20 +10,22 @@ const ITEMS = {
   pokedex: "https://archives.bulbagarden.net/media/upload/thumb/1/10/0479Rotom-Pok%C3%A9dex.png/250px-0479Rotom-Pok%C3%A9dex.png",
 };
 
-export default function Header() {
+// Adicionamos a prop onNavigate para permitir a interceptação da navegação
+interface HeaderProps {
+  onNavigate?: (pathOrAction: string) => void;
+}
+
+export default function Header({ onNavigate }: HeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
   const { profile, pokemon, color1 } = useUser();
   
-  // Tratamento do profile usando 'any' para evitar erros de tipagem com propriedades novas
   const profileAny = profile as any;
 
-  // Lógica para decidir qual sprite exibir (Shiny ou Default)
   const spriteUrl = profileAny?.favorite_pokemon_shiny && pokemon?.sprite_shiny 
     ? pokemon.sprite_shiny 
     : pokemon?.sprite_default;
 
-  // Montagem base dos links
   const navLinks = [
     { name: "Painel", path: "/dashboard", icon: <FaTrophy className="text-poke-yellow" /> },
     { name: "Pokédex", path: "/pokedata", img: ITEMS.pokedex },
@@ -32,14 +34,25 @@ export default function Header() {
     { name: "Geral", path: "/geral", icon: <FaDatabase className="text-purple-400" /> }
   ];
 
-  // Adiciona a aba Admin caso o usuário tenha a permissão
   if (profileAny?.is_admin) {
     navLinks.push({ name: "Admin", path: "/admin", icon: <FaCogs className="text-orange-500" /> });
   }
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    router.push("/login");
+  const handleLogout = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (onNavigate) {
+      onNavigate("logout");
+    } else {
+      await supabase.auth.signOut();
+      router.push("/login");
+    }
+  };
+
+  const handleLinkClick = (e: React.MouseEvent, path: string) => {
+    if (onNavigate) {
+      e.preventDefault();
+      onNavigate(path);
+    }
   };
 
   return (
@@ -52,6 +65,7 @@ export default function Header() {
         <div className="flex items-center gap-3">
           <Link 
             href="/profile" 
+            onClick={(e) => handleLinkClick(e, "/profile")}
             className="w-10 h-10 bg-gray-800 border-2 border-gray-950 rounded-lg flex items-center justify-center overflow-hidden shrink-0 hover:scale-110 hover:border-[#00E5FF] transition-all cursor-pointer shadow-inner"
             title="Editar Perfil"
           >
@@ -75,6 +89,7 @@ export default function Header() {
             <Link 
               key={item.name} 
               href={item.path} 
+              onClick={(e) => handleLinkClick(e, item.path)}
               className={`flex flex-col md:flex-row items-center gap-1 md:gap-2 px-3 py-1.5 rounded-xl transition-all ${
                 pathname === item.path ? "bg-gray-800 border-2 border-gray-950 shadow-neo text-white" : "text-gray-400 hover:text-white hover:bg-gray-800/50"
               }`}

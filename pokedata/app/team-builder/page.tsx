@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Header from "../../components/Header";
 import { supabase } from "../../lib/supabase";
 import { Gamepad2, Dices, Save, Swords, PenLine, Plus, Trash2, ArrowLeft, Loader2, AlertTriangle, CheckCircle2, Sparkles, Palette, AlignLeft, ChevronDown } from "lucide-react";
@@ -33,6 +34,7 @@ const TYPE_COLORS: Record<string, string> = {
 };
 
 export default function TeamBuilderPage() {
+  const router = useRouter();
   const { profile } = useUser();
   
   const [viewMode, setViewMode] = useState<"dashboard" | "editor">("dashboard");
@@ -61,18 +63,19 @@ export default function TeamBuilderPage() {
   // CONTROLE DE ALTERAÇÕES NÃO SALVAS
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
 
   const showNotification = (message: string, type: 'success' | 'error') => {
     setNotification({ message, type });
     setTimeout(() => setNotification(null), 3500);
   };
 
-  // Previne recarregar a página / fechar aba se houver alterações não salvas
+  // Previne recarregar a página / fechar aba nativamente
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       if (hasUnsavedChanges) {
         e.preventDefault();
-        e.returnValue = ''; // Exige confirmação nativa do browser
+        e.returnValue = ''; 
       }
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
@@ -226,7 +229,7 @@ export default function TeamBuilderPage() {
       });
       
       setTeamMembers(newTeamMembers);
-      setHasUnsavedChanges(false); // Resetando alterações após salvar
+      setHasUnsavedChanges(false); 
       showNotification("Equipe salva com sucesso!", "success");
       setViewMode("dashboard");
     } catch (err) {
@@ -253,7 +256,7 @@ export default function TeamBuilderPage() {
     setTeamDescription(team.description || "");
     setSelectedFormat(team.format || dbGames[0]?.api_name);
     setThemeColor(team.theme_color || "normal");
-    setHasUnsavedChanges(false); // Reset inicial ao abrir o time
+    setHasUnsavedChanges(false); 
     
     const loadedMembers: any[] = [null, null, null, null, null, null]; 
     
@@ -361,27 +364,42 @@ export default function TeamBuilderPage() {
     setHasUnsavedChanges(true);
   };
 
-  // Função para lidar com clique no botão Voltar
-  const handleBackToDashboard = () => {
+  // Função centralizada para processar as navegações (Header e Botão Voltar)
+  const processNavigation = (action: string) => {
     if (hasUnsavedChanges) {
+      setPendingAction(action);
       setShowUnsavedModal(true);
     } else {
-      setViewMode("dashboard");
+      executeAction(action);
     }
   };
 
-  // Descarta as alterações e volta ao painel
+  const executeAction = async (action: string) => {
+    if (action === "dashboard") {
+      setViewMode("dashboard");
+    } else if (action === "logout") {
+      await supabase.auth.signOut();
+      router.push("/login");
+    } else {
+      router.push(action);
+    }
+  };
+
   const confirmDiscardChanges = () => {
     setHasUnsavedChanges(false);
     setShowUnsavedModal(false);
-    setViewMode("dashboard");
+    if (pendingAction) {
+      executeAction(pendingAction);
+      setPendingAction(null);
+    }
   };
 
   const selectedGameObj = dbGames.find(g => g.api_name === selectedFormat);
 
   return (
     <div className="min-h-screen bg-gray-900 text-white pb-10 relative font-sans">
-      <Header />
+      {/* Passando o processNavigation para o Header */}
+      <Header onNavigate={processNavigation} />
       
       {notification && (
         <div className={`fixed top-24 right-6 z-[100] px-6 py-4 rounded-2xl shadow-neo border-4 border-gray-950 flex items-center gap-3 animate-fade-in ${notification.type === 'error' ? 'bg-red-500 text-white' : 'bg-[#00E5FF] text-gray-950'}`}>
@@ -397,7 +415,6 @@ export default function TeamBuilderPage() {
         />
       )}
 
-      {/* Modal de Exclusão de Time */}
       {teamToDelete && (
         <div className="fixed inset-0 z-50 bg-gray-950/80 flex items-center justify-center p-4 animate-fade-in backdrop-blur-sm">
           <div className="bg-gray-800 border-4 border-gray-950 p-8 rounded-3xl max-w-sm w-full text-center shadow-neo">
@@ -416,13 +433,13 @@ export default function TeamBuilderPage() {
 
       {/* Modal de Alterações Não Salvas */}
       {showUnsavedModal && (
-        <div className="fixed inset-0 z-50 bg-gray-950/80 flex items-center justify-center p-4 animate-fade-in backdrop-blur-sm">
+        <div className="fixed inset-0 z-[100] bg-gray-950/80 flex items-center justify-center p-4 animate-fade-in backdrop-blur-sm">
           <div className="bg-gray-800 border-4 border-gray-950 p-8 rounded-3xl max-w-sm w-full text-center shadow-neo">
             <div className="bg-yellow-500 border-4 border-gray-950 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner">
               <AlertTriangle className="w-10 h-10 text-gray-950" />
             </div>
             <h3 className="text-2xl font-black uppercase tracking-widest text-white mb-2">Atenção!</h3>
-            <p className="text-gray-400 text-sm mb-8 font-bold">Você tem alterações não salvas. Deseja sair e descartá-las?</p>
+            <p className="text-gray-400 text-sm mb-8 font-bold">Você tem alterações não salvas no time. Deseja sair e descartá-las?</p>
             <div className="flex flex-col gap-3">
               <button onClick={() => setShowUnsavedModal(false)} className="w-full py-3 bg-blue-600 border-4 border-gray-950 text-white font-black uppercase tracking-wider rounded-xl hover:bg-blue-500 transition-all shadow-neo active:translate-y-1 active:shadow-none">
                 Continuar Editando
@@ -519,7 +536,10 @@ export default function TeamBuilderPage() {
             <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6 border-4 border-gray-950 bg-gray-800 p-6 rounded-3xl shadow-neo">
               
               <div className="flex-1 w-full flex flex-col gap-5">
-                <button onClick={handleBackToDashboard} className="text-gray-400 hover:text-white flex items-center gap-2 text-[11px] font-black uppercase tracking-widest transition-colors w-max bg-gray-950 border-2 border-gray-900 px-4 py-2 rounded-xl shadow-inner hover:bg-gray-900 active:translate-y-0.5">
+                <button 
+                  onClick={() => processNavigation("dashboard")} 
+                  className="text-gray-400 hover:text-white flex items-center gap-2 text-[11px] font-black uppercase tracking-widest transition-colors w-max bg-gray-950 border-2 border-gray-900 px-4 py-2 rounded-xl shadow-inner hover:bg-gray-900 active:translate-y-0.5"
+                >
                   <ArrowLeft size={16} /> Voltar aos Times
                 </button>
                 
@@ -550,7 +570,6 @@ export default function TeamBuilderPage() {
               <div className="flex flex-col items-start lg:items-end gap-4 w-full lg:w-auto shrink-0 mt-4 lg:mt-12">
                 <div className="flex flex-wrap items-center gap-3 w-full justify-start lg:justify-end">
                   
-                  {/* DROPDOWN CUSTOMIZADO: TEMA/COR */}
                   <div className="relative z-40">
                     <button 
                       onClick={() => { setIsThemeDropdownOpen(!isThemeDropdownOpen); setIsFormatDropdownOpen(false); }}
@@ -580,7 +599,6 @@ export default function TeamBuilderPage() {
                     )}
                   </div>
 
-                  {/* DROPDOWN CUSTOMIZADO: FORMATO */}
                   {isFormatLoaded && (
                     <div className="relative z-40">
                       <button 
@@ -646,7 +664,7 @@ export default function TeamBuilderPage() {
                             const optimisticTeam = [...teamMembers];
                             optimisticTeam[index] = updated;
                             setTeamMembers(optimisticTeam);
-                            setHasUnsavedChanges(true); // Marca alteração ao atualizar Slot
+                            setHasUnsavedChanges(true); 
 
                             if (currentTeamId) {
                                try {
@@ -688,7 +706,7 @@ export default function TeamBuilderPage() {
                 selectedFormat={selectedFormat} 
                 onClose={() => { setIsEditorOpen(false); setActiveSlotIndex(null); }} 
                 onSave={async (updatedPokemon: any) => { 
-                    setHasUnsavedChanges(true); // Marca alteração ao editar o Pokémon
+                    setHasUnsavedChanges(true); 
                     let tId = currentTeamId;
                     
                     if (!tId) {
