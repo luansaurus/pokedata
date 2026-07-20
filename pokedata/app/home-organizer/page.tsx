@@ -1,85 +1,198 @@
 "use client";
-import { useState, useEffect } from "react";
-import { Plus, ChevronLeft, ChevronRight, Edit3, Check, X, Sparkles } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import { ChevronLeft, ChevronRight, Trash2, ArrowLeft, Loader2 } from "lucide-react";
+import ConfirmModal from "../../components/ConfirmModal";
+import { useUser } from "../../contexts/UserContext";
+import { loadUserBoxes, toggleSlotCaught, deleteBox } from "../../lib/homeOrganizer";
+import OrganizerSetup from "../../components/OrganizerSetup";
+import OrganizerList from "../../components/OrganizerList";
+import BoxSearch from "../../components/BoxSearch";
+
+
+type View = "list" | "boxes" | "setup";
 
 export default function HomeOrganizerPage() {
-  // Estado das boxes
-  const [boxes, setBoxes] = useState([
-    { id: 1, name: "BOX 01 - LENDÁRIOS", slots: Array(30).fill(null) },
-    { id: 2, name: "BOX 02 - SHINIES", slots: Array(30).fill(null) }
-  ]);
-  const [activeBoxIndex, setActiveBoxIndex] = useState(0);
-  const [isEditingName, setIsEditingName] = useState(false);
-  const [tempName, setTempName] = useState("");
+  const { profile } = useUser();
+  const [view, setView] = useState<View>("list");
+  const [selectedSettingsId, setSelectedSettingsId] = useState<string | null>(null);
+  const [boxes, setBoxes] = useState<any[]>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [confirmDeleteBox, setConfirmDeleteBox] = useState(false);
+  const [deletingBox, setDeletingBox] = useState(false);
 
-  const activeBox = boxes[activeBoxIndex];
+  const refreshBoxes = useCallback(async () => {
+    if (!profile || !selectedSettingsId) return;
+    setLoading(true);
+    const data = await loadUserBoxes(profile.id, selectedSettingsId);
+    setBoxes(data);
+    setActiveIndex(0);
+    setLoading(false);
+  }, [profile, selectedSettingsId]);
 
-  const handleRenameBox = () => {
-    const newBoxes = [...boxes];
-    newBoxes[activeBoxIndex].name = tempName;
-    setBoxes(newBoxes);
-    setIsEditingName(false);
+  useEffect(() => {
+    if (view === "boxes") refreshBoxes();
+  }, [view, refreshBoxes]);
+
+  const activeBox = boxes[activeIndex];
+
+  const handleToggle = async (slot: any) => {
+    if (!slot?.id || !slot?.pokemon_id) return;
+    const newCaught = !slot.is_caught;
+    setBoxes((prev) => {
+      const copy = [...prev];
+      const box = { ...copy[activeIndex] };
+      box.user_box_slots = box.user_box_slots.map((s: any) =>
+        s.id === slot.id ? { ...s, is_caught: newCaught } : s
+      );
+      copy[activeIndex] = box;
+      return copy;
+    });
+    await toggleSlotCaught(slot.id, newCaught);
   };
+  const [highlightedSlotId, setHighlightedSlotId] = useState<string | null>(null);
 
+const handleJumpToSlot = (boxIndex: number, slotId: string) => {
+  setActiveIndex(boxIndex);
+  setHighlightedSlotId(slotId);
+  setTimeout(() => setHighlightedSlotId(null), 2500);
+};
+
+  const requestDeleteBox = () => setConfirmDeleteBox(true);
+
+const confirmDeleteBoxAction = async () => {
+  if (!activeBox) return;
+  setDeletingBox(true);
+  await deleteBox(activeBox.id);
+  setConfirmDeleteBox(false);
+  setDeletingBox(false);
+  await refreshBoxes();
+};
+
+  if (!profile) {
+    return <div className="min-h-screen bg-gray-900 text-white p-8">Carregando...</div>;
+  }
+
+  if (view === "list") {
+    return (
+      <div className="min-h-screen bg-gray-900 p-4 sm:p-8">
+        <OrganizerList
+          onSelect={(id: string) => { setSelectedSettingsId(id); setView("boxes"); }}
+          onCreateNew={() => setView("setup")}
+        />
+      </div>
+    );
+  }
+
+  if (view === "setup") {
+    return (
+      <div className="min-h-screen bg-gray-900 p-4 sm:p-8">
+        <button onClick={() => setView("list")} className="text-white flex items-center gap-2 mb-4 max-w-lg mx-auto">
+          <ArrowLeft size={18} /> Voltar
+        </button>
+        <OrganizerSetup
+          onDone={() => setView("list")}
+        />
+      </div>
+    );
+  }
+
+  // view === "boxes"
   return (
     <div className="min-h-screen bg-gray-900 text-white p-4 sm:p-8 font-sans">
-      
-      {/* HEADER E NAVEGAÇÃO */}
       <div className="max-w-5xl mx-auto flex flex-col gap-6 mb-8">
         <div className="flex justify-between items-center bg-gray-800 border-4 border-gray-950 p-6 rounded-3xl shadow-neo">
-          <h1 className="text-2xl md:text-3xl font-black uppercase tracking-widest text-white">HOME ORGANIZER</h1>
-          <button className="bg-emerald-500 border-4 border-gray-950 p-3 rounded-xl shadow-neo hover:bg-emerald-400 active:translate-y-1 active:shadow-none transition-all">
-            <Plus size={24} className="text-gray-950" strokeWidth={3} />
+          <button onClick={() => setView("list")} className="flex items-center gap-2 font-black uppercase tracking-widest">
+            <ArrowLeft size={20} /> Organizações
           </button>
-        </div>
-
-        {/* NAVEGAÇÃO ENTRE BOXES */}
-        <div className="flex justify-center items-center gap-4">
-          <button onClick={() => setActiveBoxIndex(Math.max(0, activeBoxIndex - 1))} className="p-4 bg-gray-800 border-4 border-gray-950 rounded-2xl shadow-neo hover:bg-gray-700 active:translate-y-1 active:shadow-none"><ChevronLeft/></button>
-          
-          <div className="flex-1 bg-gray-800 border-4 border-gray-950 rounded-2xl px-6 py-4 shadow-neo flex items-center justify-between min-w-[200px]">
-            {isEditingName ? (
-              <div className="flex w-full gap-2">
-                <input 
-                  className="bg-gray-950 border-2 border-gray-700 rounded px-2 text-sm font-bold w-full uppercase"
-                  value={tempName}
-                  onChange={(e) => setTempName(e.target.value)}
-                />
-                <button onClick={handleRenameBox} className="text-emerald-400"><Check size={20}/></button>
-              </div>
-            ) : (
-              <div className="flex w-full justify-between items-center">
-                <span className="font-black text-sm uppercase tracking-widest">{activeBox.name}</span>
-                <button onClick={() => { setTempName(activeBox.name); setIsEditingName(true); }} className="text-gray-500 hover:text-white">
-                  <Edit3 size={16} />
-                </button>
-              </div>
-            )}
-          </div>
-
-          <button onClick={() => setActiveBoxIndex(Math.min(boxes.length - 1, activeBoxIndex + 1))} className="p-4 bg-gray-800 border-4 border-gray-950 rounded-2xl shadow-neo hover:bg-gray-700 active:translate-y-1 active:shadow-none"><ChevronRight/></button>
-        </div>
-      </div>
-
-      {/* GRID DA BOX */}
-      <div className="max-w-5xl mx-auto bg-gray-800 border-4 border-gray-950 rounded-3xl p-4 shadow-neo">
-        <div className="grid grid-cols-6 gap-2">
-          {activeBox.slots.map((_, i) => (
-            <div 
-              key={i} 
-              className="aspect-square bg-gray-950 rounded-xl border-4 border-gray-900 flex flex-col items-center justify-center cursor-pointer hover:border-[#00E5FF] transition-all relative group shadow-inner"
+          {activeBox && (
+            <button
+              onClick={requestDeleteBox}
+              className="bg-red-500/20 border-2 border-red-500 p-2 rounded-xl hover:bg-red-500/40 transition-all"
+              title="Excluir esta box"
             >
-              {/* Slot Vazio ou com conteúdo */}
-              <span className="text-[9px] font-black text-gray-800 group-hover:text-gray-600">{i + 1}</span>
-              
-              {/* Placeholder para a Sprite */}
-              <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                <Plus size={20} className="text-[#00E5FF]" />
-              </div>
-            </div>
-          ))}
+              <Trash2 size={18} className="text-red-400" />
+            </button>
+          )}
         </div>
+
+        {loading && (
+          <div className="flex items-center justify-center gap-3 text-gray-400 py-8">
+            <Loader2 size={22} className="animate-spin text-emerald-400" />
+            <span className="font-bold uppercase tracking-wide text-sm">Carregando boxes...</span>
+          </div>
+        )}
+        {!loading && boxes.length === 0 && (
+          <div className="text-center text-gray-400 py-12 bg-gray-800 border-4 border-gray-950 rounded-3xl">
+            Essa organização não tem boxes (talvez você tenha excluído todas).
+          </div>
+        )}
+
+        {!loading && activeBox && (
+          
+          <div className="flex justify-center items-center gap-4">
+            <div className="max-w-5xl mx-auto mb-4">
+              <BoxSearch
+                boxes={boxes}
+                onJumpToBox={setActiveIndex}
+                onJumpToSlot={handleJumpToSlot}
+              />
+            </div>
+            <button
+              onClick={() => setActiveIndex(Math.max(0, activeIndex - 1))}
+              className="p-4 bg-gray-800 border-4 border-gray-950 rounded-2xl shadow-neo"
+            >
+              <ChevronLeft />
+            </button>
+            <div className="flex-1 bg-gray-800 border-4 border-gray-950 rounded-2xl px-6 py-4 shadow-neo text-center min-w-[200px]">
+              <span className="font-black text-sm uppercase tracking-widest">{activeBox.box_name}</span>
+            </div>
+            <button
+              onClick={() => setActiveIndex(Math.min(boxes.length - 1, activeIndex + 1))}
+              className="p-4 bg-gray-800 border-4 border-gray-950 rounded-2xl shadow-neo"
+            >
+              <ChevronRight />
+            </button>
+          </div>
+        )}
       </div>
+
+      {!loading && activeBox && (
+        <div className="max-w-5xl mx-auto bg-gray-800 border-4 border-gray-950 rounded-3xl p-4 shadow-neo">
+          <div className="grid grid-cols-6 gap-2">
+            {[...activeBox.user_box_slots]
+              .sort((a: any, b: any) => a.slot_index - b.slot_index)
+              .map((slot: any) => {
+                const sprite = activeBox.is_shiny ? slot.pokemon?.sprite_shiny : slot.pokemon?.sprite_default;
+                return (
+                  <div
+                    key={slot.id}
+                    onClick={() => handleToggle(slot)}
+                    className={`aspect-square rounded-xl border-4 flex items-center justify-center cursor-pointer transition-all relative
+                      ${slot.is_caught ? "bg-gray-950 border-[#00E5FF]" : "bg-gray-950/60 border-gray-900"}
+                      ${!slot.pokemon_id ? "opacity-30 cursor-default" : ""}
+                      ${slot.id === highlightedSlotId ? "ring-4 ring-yellow-400 animate-pulse" : ""}`}
+                  >
+                    {sprite && (
+                      <img
+                        src={sprite}
+                        alt={slot.pokemon?.name ?? ""}
+                        className={`w-full h-full object-contain ${slot.is_caught ? "opacity-100" : "opacity-30 grayscale"}`}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+      )}
+      <ConfirmModal
+        open={confirmDeleteBox}
+        message={`Excluir a box "${activeBox?.box_name}"? Essa ação não pode ser desfeita.`}
+        confirmLabel={deletingBox ? "Excluindo..." : "Excluir"}
+        onCancel={() => setConfirmDeleteBox(false)}
+        onConfirm={confirmDeleteBoxAction}
+      />
     </div>
   );
 }
