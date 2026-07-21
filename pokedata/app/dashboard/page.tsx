@@ -11,6 +11,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [teamsCount, setTeamsCount] = useState(0);
+  const [caughtCount, setCaughtCount] = useState(0); // <--- NOVO ESTADO
   const [favoriteName, setFavoriteName] = useState("Nenhum");
   const [themeColor, setThemeColor] = useState("#3B82F6");
   const [searchQuery, setSearchQuery] = useState("");
@@ -20,9 +21,25 @@ export default function DashboardPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { router.push("/login"); return; }
 
-      const { count } = await supabase.from("teams").select("*", { count: 'exact', head: true }).eq("user_id", user.id);
-      if (count !== null) setTeamsCount(count);
+      // 1. Busca quantidade de times
+      const { count: tCount } = await supabase.from("teams").select("*", { count: 'exact', head: true }).eq("user_id", user.id);
+      if (tCount !== null) setTeamsCount(tCount);
 
+      // 2. Busca quantidade de Pokémon capturados na National Dex
+      const { count: cCount, error: cError } = await supabase
+        .from("user_box_slots")
+        .select("id, user_boxes!inner(user_id, organization_type)", { count: 'exact', head: true })
+        .eq("is_caught", true)
+        .eq("user_boxes.user_id", user.id)
+        .eq("user_boxes.organization_type", "national");
+        
+      if (cCount !== null && !cError) {
+        setCaughtCount(cCount);
+      } else if (cError) {
+        console.error("Erro ao contar pokémon capturados:", cError);
+      }
+
+      // 3. Busca o Pokémon favorito
       const { data: profile } = await supabase.from("profiles").select("favorite_pokemon_id").eq("id", user.id).single();
       if (profile?.favorite_pokemon_id) {
         const { data: poke } = await supabase
@@ -96,10 +113,14 @@ export default function DashboardPage() {
           <Link href="/home-organizer" className="bg-gray-800 border-4 border-gray-950 rounded-2xl p-5 shadow-neo hover:-translate-y-1 transition-all cursor-pointer hover:border-[#00E5FF]">
             <div className="flex items-center gap-2 mb-3">
               <Shield size={18} style={{ color: themeColor }} />
-              <h3 className="font-black text-[10px] uppercase tracking-widest text-gray-400">Pokédex</h3>
+              <h3 className="font-black text-[10px] uppercase tracking-widest text-gray-400">Pokédex Nacional</h3>
             </div>
-            <p className="text-4xl font-pixel text-white mb-1">0</p>
+            {/* VARIÁVEL APLICADA AQUI */}
+            <p className="text-4xl font-pixel text-white mb-1">{caughtCount}</p>
             <p className="text-[10px] text-gray-500 font-bold">Pokémon capturados.</p>
+            <br/>
+            
+            <p className="text-[10px] text-gray-500 font-bold">São considerados para esta contagem apenas os Pokémon registrados na box "Pokédex Nacional".</p>
           </Link>
 
           <Link href="/profile" className="bg-gray-800 border-4 border-gray-950 rounded-2xl p-5 shadow-neo hover:-translate-y-1 transition-all cursor-pointer hover:border-[#00E5FF]">
