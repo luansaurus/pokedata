@@ -82,6 +82,14 @@ export default function Header({ onNavigate }: HeaderProps) {
             </p>
           </div>
         </div>
+        {/* BOTÃO DE SAIR - só aparece no mobile, no canto oposto ao avatar */}
+          <button
+            onClick={handleLogout}
+            className="md:hidden flex items-center justify-center w-10 h-10 bg-gray-800 border-2 border-gray-950 rounded-lg shadow-inner hover:border-red-500 active:scale-95 transition-all shrink-0"
+            title="Sair"
+          >
+            <FaSignOutAlt className="text-poke-red text-lg" />
+          </button>
 
         {/* NAVEGAÇÃO */}
         <nav className="fixed md:static bottom-0 left-0 right-0 bg-gray-900 md:bg-transparent border-t-2 md:border-t-0 border-gray-800 p-2 flex justify-around md:justify-end md:gap-2 z-50">
