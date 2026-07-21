@@ -3,12 +3,16 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
-import { Loader2, ShieldAlert, Database, Swords, Package, Zap } from "lucide-react";
+import { Loader2, ShieldAlert, Database, Swords, Package, Zap, MapPin, ArrowRight } from "lucide-react";
 import Header from "../../components/Header";
+import { countManualEncounters } from "../../lib/manualEncounters";
+
 
 export default function AdminPanelPage() {
   const router = useRouter();
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+
+const [manualCount, setManualCount] = useState<number | null>(null);
   
   // Estados de progresso e logs
   const [pokeProgress, setPokeProgress] = useState(0);
@@ -33,6 +37,10 @@ export default function AdminPanelPage() {
   const [isAbilityRunning, setIsAbilityRunning] = useState(false);
   const [abilityLog, setAbilityLog] = useState<string[]>([]);
   const [totalAbilitiesCount, setTotalAbilitiesCount] = useState(307);
+
+  useEffect(() => {
+  countManualEncounters().then(setManualCount).catch(() => setManualCount(0));
+}, []);
 
   useEffect(() => {
     const checkAdmin = async () => {
@@ -368,22 +376,28 @@ const runItemsSync = async () => {
     </div>
   );
 
-  const isAnyRunning = isPokeRunning || isMoveRunning || isItemRunning || isDexRunning || isAbilityRunning;
+const isAnyRunning = isPokeRunning || isMoveRunning || isItemRunning || isDexRunning || isAbilityRunning;
 
   return (
     <div className="min-h-screen bg-gray-900 font-sans pb-20">
       <Header />
       <main className="max-w-screen-2xl mx-auto px-4 sm:px-6 py-8">
-        
+
         <div className="mb-10 border-b-4 border-gray-950 pb-6">
           <h1 className="text-3xl font-black text-white uppercase tracking-widest flex items-center gap-3">
             <ShieldAlert className="text-red-500" size={32} /> Centro de Comando
           </h1>
           <p className="text-xs text-gray-400 font-bold uppercase tracking-widest mt-2">Área de sincronização de dados mestre da PokéAPI.</p>
         </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
-          
+
+        {/* SEÇÃO 1: SINCRONIZAÇÃO AUTOMÁTICA (PokéAPI) */}
+        <div className="mb-4 flex items-center gap-2">
+          <div className="h-6 w-1.5 bg-[#3B82F6] rounded-full" />
+          <h2 className="text-sm font-black text-gray-400 uppercase tracking-widest">Sincronização Automática · PokéAPI</h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 mb-10">
+
           {/* CARD: ESPÉCIES */}
           <div className="bg-gray-800 border-4 border-gray-950 p-6 rounded-3xl shadow-neo flex flex-col">
             <div className="flex items-center gap-3 mb-4">
@@ -394,13 +408,21 @@ const runItemsSync = async () => {
             <div className="w-full h-4 bg-gray-950 border-2 border-gray-950 rounded-full mb-4 shadow-inner overflow-hidden">
               <div className="h-full bg-[#3B82F6] transition-all duration-300" style={{ width: `${(pokeProgress / 1025) * 100}%` }} />
             </div>
-            <button 
-              onClick={runPokemonSync} 
-              disabled={isAnyRunning} 
+            <button
+              onClick={runPokemonSync}
+              disabled={isAnyRunning}
               className="w-full py-4 bg-[#3B82F6] border-4 border-gray-950 hover:bg-blue-400 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl text-white font-black text-xs uppercase tracking-widest shadow-neo active:translate-y-1 transition-all"
             >
               {isPokeRunning ? "Processando..." : "Sincronizar"}
             </button>
+
+            <br/>
+            <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest">Log de Execução</h3>
+            <br/>
+              <div className="bg-gray-950 p-4 rounded-2xl border-4 border-gray-950 shadow-inner h-56 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1 custom-scrollbar">
+                <span className="text-white font-black uppercase tracking-widest mb-2 border-b-2 border-gray-800 pb-2">Espécies</span>
+                {pokeLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-[#10B981]" : ""}>{msg}</span>))}
+              </div>
           </div>
 
           {/* CARD: MOVES */}
@@ -413,13 +435,20 @@ const runItemsSync = async () => {
             <div className="w-full h-4 bg-gray-950 border-2 border-gray-950 rounded-full mb-4 shadow-inner overflow-hidden">
               <div className="h-full bg-[#A855F7] transition-all duration-300" style={{ width: `${(moveProgress / totalMovesCount) * 100}%` }} />
             </div>
-            <button 
-              onClick={runMovesSync} 
-              disabled={isAnyRunning} 
+            <button
+              onClick={runMovesSync}
+              disabled={isAnyRunning}
               className="w-full py-4 bg-[#A855F7] border-4 border-gray-950 hover:bg-purple-400 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl text-white font-black text-xs uppercase tracking-widest shadow-neo active:translate-y-1 transition-all"
             >
               {isMoveRunning ? "Mapeando..." : "Sincronizar"}
             </button>
+            <br/>
+            <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest">Log de Execução</h3>
+            <br/>
+            <div className="bg-gray-950 p-4 rounded-2xl border-4 border-gray-950 shadow-inner h-56 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1 custom-scrollbar">
+              <span className="text-white font-black uppercase tracking-widest mb-2 border-b-2 border-gray-800 pb-2">Moves</span>
+              {moveLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-[#10B981]" : ""}>{msg}</span>))}
+            </div>
           </div>
 
           {/* CARD: ITENS */}
@@ -432,13 +461,20 @@ const runItemsSync = async () => {
             <div className="w-full h-4 bg-gray-950 border-2 border-gray-950 rounded-full mb-4 shadow-inner overflow-hidden">
               <div className="h-full bg-[#EAB308] transition-all duration-300" style={{ width: `${(itemProgress / 2100) * 100}%` }} />
             </div>
-            <button 
-              onClick={runItemsSync} 
-              disabled={isAnyRunning} 
+            <button
+              onClick={runItemsSync}
+              disabled={isAnyRunning}
               className="w-full py-4 bg-[#EAB308] border-4 border-gray-950 hover:bg-yellow-400 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl text-gray-950 font-black text-xs uppercase tracking-widest shadow-neo active:translate-y-1 transition-all"
             >
               {isItemRunning ? "Carregando..." : "Sincronizar"}
             </button>
+            <br/>
+            <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest">Log de Execução</h3>
+            <br/>
+            <div className="bg-gray-950 p-4 rounded-2xl border-4 border-gray-950 shadow-inner h-56 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1 custom-scrollbar">
+              <span className="text-white font-black uppercase tracking-widest mb-2 border-b-2 border-gray-800 pb-2">Itens</span>
+              {itemLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-[#10B981]" : ""}>{msg}</span>))}
+            </div>
           </div>
 
           {/* CARD: POKÉDEX REGIONAL */}
@@ -451,13 +487,20 @@ const runItemsSync = async () => {
             <div className="w-full h-4 bg-gray-950 border-2 border-gray-950 rounded-full mb-4 shadow-inner overflow-hidden">
               <div className="h-full bg-[#10B981] transition-all duration-300" style={{ width: `${dexProgress}%` }} />
             </div>
-            <button 
-              onClick={runPokedexSync} 
-              disabled={isAnyRunning} 
+            <button
+              onClick={runPokedexSync}
+              disabled={isAnyRunning}
               className="w-full py-4 bg-[#10B981] border-4 border-gray-950 hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl text-gray-950 font-black text-xs uppercase tracking-widest shadow-neo active:translate-y-1 transition-all"
             >
               {isDexRunning ? "Sincronizando..." : "Sincronizar"}
             </button>
+            <br/>
+            <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest">Log de Execução</h3>
+            <br/>
+            <div className="bg-gray-950 p-4 rounded-2xl border-4 border-gray-950 shadow-inner h-56 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1 custom-scrollbar">
+              <span className="text-white font-black uppercase tracking-widest mb-2 border-b-2 border-gray-800 pb-2">Pokédexes</span>
+              {dexLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-[#10B981]" : ""}>{msg}</span>))}
+            </div>
           </div>
 
           {/* CARD: ABILITIES */}
@@ -470,44 +513,47 @@ const runItemsSync = async () => {
             <div className="w-full h-4 bg-gray-950 border-2 border-gray-950 rounded-full mb-4 shadow-inner overflow-hidden">
               <div className="h-full bg-[#00E5FF] transition-all duration-300" style={{ width: `${(abilityProgress / totalAbilitiesCount) * 100}%` }} />
             </div>
-            <button 
-              onClick={runAbilitiesSync} 
-              disabled={isAnyRunning} 
+            <button
+              onClick={runAbilitiesSync}
+              disabled={isAnyRunning}
               className="w-full py-4 bg-[#00E5FF] border-4 border-gray-950 hover:bg-cyan-400 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl text-gray-950 font-black text-xs uppercase tracking-widest shadow-neo active:translate-y-1 transition-all"
             >
               {isAbilityRunning ? "Baixando..." : "Sincronizar"}
             </button>
+            <br/>
+            <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest">Log de Execução</h3>
+            <br/>
+            <div className="bg-gray-950 p-4 rounded-2xl border-4 border-gray-950 shadow-inner h-56 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1 custom-scrollbar">
+              <span className="text-white font-black uppercase tracking-widest mb-2 border-b-2 border-gray-800 pb-2">Abilities</span>
+              {abilityLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-[#10B981]" : ""}>{msg}</span>))}
+            </div>
           </div>
         </div>
-        
-        {/* LOGS DOS SCRIPTS */}
-        <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-6 mt-8">
-          
-          <div className="bg-gray-950 p-4 rounded-2xl border-4 border-gray-950 shadow-inner h-56 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1 custom-scrollbar">
-            <span className="text-white font-black uppercase tracking-widest mb-2 border-b-2 border-gray-800 pb-2">Espécies</span>
-            {pokeLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-[#10B981]" : ""}>{msg}</span>))}
+        {/* SEÇÃO 2: DADOS COMUNITÁRIOS / CURADORIA MANUAL */}
+        <div className="mb-4 flex items-center gap-2">
+          <div className="h-6 w-1.5 bg-poke-yellow rounded-full" />
+          <h2 className="text-sm font-black text-gray-400 uppercase tracking-widest">Curadoria Manual · Dados Não Cobertos Pela API</h2>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
+          <div className="bg-gray-800 border-4 border-gray-950 p-6 rounded-3xl shadow-neo flex flex-col">
+            <div className="flex items-center gap-3 mb-4">
+              <MapPin className="text-poke-yellow" size={24} />
+              <h2 className="text-sm font-black text-white uppercase tracking-widest">Encontros Manuais</h2>
+            </div>
+            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-4 flex-1">
+              Localizações de captura para Sword/Shield, Legends Arceus e Scarlet/Violet — dados que a PokéAPI não fornece.
+            </p>
+            <p className="text-3xl font-black text-white mb-4">
+              {manualCount === null ? "..." : manualCount}
+              <span className="text-[10px] text-gray-500 uppercase tracking-widest ml-2">registros</span>
+            </p>
+            <button
+              onClick={() => router.push("/admin/manual-encounters")}
+              className="w-full flex items-center justify-center gap-2 py-4 bg-poke-yellow border-4 border-gray-950 hover:bg-yellow-400 rounded-2xl text-gray-950 font-black text-xs uppercase tracking-widest shadow-neo active:translate-y-1 transition-all"
+            >
+              Gerenciar <ArrowRight size={16} />
+            </button>
           </div>
-          
-          <div className="bg-gray-950 p-4 rounded-2xl border-4 border-gray-950 shadow-inner h-56 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1 custom-scrollbar">
-            <span className="text-white font-black uppercase tracking-widest mb-2 border-b-2 border-gray-800 pb-2">Moves</span>
-            {moveLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-[#10B981]" : ""}>{msg}</span>))}
-          </div>
-          
-          <div className="bg-gray-950 p-4 rounded-2xl border-4 border-gray-950 shadow-inner h-56 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1 custom-scrollbar">
-            <span className="text-white font-black uppercase tracking-widest mb-2 border-b-2 border-gray-800 pb-2">Itens</span>
-            {itemLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-[#10B981]" : ""}>{msg}</span>))}
-          </div>
-          
-          <div className="bg-gray-950 p-4 rounded-2xl border-4 border-gray-950 shadow-inner h-56 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1 custom-scrollbar">
-            <span className="text-white font-black uppercase tracking-widest mb-2 border-b-2 border-gray-800 pb-2">Pokédexes</span>
-            {dexLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-[#10B981]" : ""}>{msg}</span>))}
-          </div>
-          
-          <div className="bg-gray-950 p-4 rounded-2xl border-4 border-gray-950 shadow-inner h-56 overflow-y-auto font-mono text-[10px] text-gray-400 flex flex-col gap-1 custom-scrollbar">
-            <span className="text-white font-black uppercase tracking-widest mb-2 border-b-2 border-gray-800 pb-2">Abilities</span>
-            {abilityLog.map((msg, i) => (<span key={i} className={msg.includes("❌") ? "text-red-400" : msg.includes("✅") ? "text-[#10B981]" : ""}>{msg}</span>))}
-          </div>
-
         </div>
       </main>
     </div>
