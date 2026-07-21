@@ -7,6 +7,7 @@ import { loadUserBoxes, toggleSlotCaught, deleteBox } from "../../lib/homeOrgani
 import OrganizerSetup from "../../components/OrganizerSetup";
 import OrganizerList from "../../components/OrganizerList";
 import BoxSearch from "../../components/BoxSearch";
+import Header from "@/components/Header";
 
 
 type View = "list" | "boxes" | "setup";
@@ -76,6 +77,7 @@ const confirmDeleteBoxAction = async () => {
   if (view === "list") {
     return (
       <div className="min-h-screen bg-gray-900 p-4 sm:p-8">
+        <Header />
         <OrganizerList
           onSelect={(id: string) => { setSelectedSettingsId(id); setView("boxes"); }}
           onCreateNew={() => setView("setup")}
@@ -87,6 +89,7 @@ const confirmDeleteBoxAction = async () => {
   if (view === "setup") {
     return (
       <div className="min-h-screen bg-gray-900 p-4 sm:p-8">
+        <Header />
         <button onClick={() => setView("list")} className="text-white flex items-center gap-2 mb-4 max-w-lg mx-auto">
           <ArrowLeft size={18} /> Voltar
         </button>
@@ -100,6 +103,7 @@ const confirmDeleteBoxAction = async () => {
   // view === "boxes"
   return (
     <div className="min-h-screen bg-gray-900 text-white p-4 sm:p-8 font-sans">
+      <Header />
       <div className="max-w-5xl mx-auto flex flex-col gap-6 mb-8">
         <div className="flex justify-between items-center bg-gray-800 border-4 border-gray-950 p-6 rounded-3xl shadow-neo">
           <button onClick={() => setView("list")} className="flex items-center gap-2 font-black uppercase tracking-widest">
@@ -127,31 +131,32 @@ const confirmDeleteBoxAction = async () => {
             Essa organização não tem boxes (talvez você tenha excluído todas).
           </div>
         )}
-
-        {!loading && activeBox && (
-          
-          <div className="flex justify-center items-center gap-4">
-            <div className="max-w-5xl mx-auto mb-4">
+        <div className="max-w-5xl mx-auto mb-4">
               <BoxSearch
                 boxes={boxes}
                 onJumpToBox={setActiveIndex}
                 onJumpToSlot={handleJumpToSlot}
               />
             </div>
+
+        {!loading && activeBox && (
+          <div className="flex justify-center items-center gap-2 sm:gap-4">
             <button
               onClick={() => setActiveIndex(Math.max(0, activeIndex - 1))}
-              className="p-4 bg-gray-800 border-4 border-gray-950 rounded-2xl shadow-neo"
+              className="shrink-0 p-2.5 sm:p-4 bg-gray-800 border-4 border-gray-950 rounded-2xl shadow-neo active:translate-y-1 active:shadow-none transition-all"
             >
-              <ChevronLeft />
+              <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
             </button>
-            <div className="flex-1 bg-gray-800 border-4 border-gray-950 rounded-2xl px-6 py-4 shadow-neo text-center min-w-[200px]">
-              <span className="font-black text-sm uppercase tracking-widest">{activeBox.box_name}</span>
+            <div className="flex-1 min-w-0 bg-gray-800 border-4 border-gray-950 rounded-2xl px-3 sm:px-6 py-3 sm:py-4 shadow-neo text-center overflow-hidden">
+              <span className="font-black text-xs sm:text-sm uppercase tracking-widest truncate block">
+                {activeBox.box_name}
+              </span>
             </div>
             <button
               onClick={() => setActiveIndex(Math.min(boxes.length - 1, activeIndex + 1))}
-              className="p-4 bg-gray-800 border-4 border-gray-950 rounded-2xl shadow-neo"
+              className="shrink-0 p-2.5 sm:p-4 bg-gray-800 border-4 border-gray-950 rounded-2xl shadow-neo active:translate-y-1 active:shadow-none transition-all"
             >
-              <ChevronRight />
+              <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
             </button>
           </div>
         )}

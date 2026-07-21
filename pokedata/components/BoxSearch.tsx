@@ -48,22 +48,22 @@ export default function BoxSearch({ boxes, onJumpToBox, onJumpToSlot }: Props) {
   }, [mode, query, boxes]);
 
   return (
-    <div className="bg-gray-800 border-4 border-gray-950 rounded-2xl p-4 shadow-neo space-y-3">
-      <div className="flex gap-2">
-        <button
-          onClick={() => { setMode("pokemon"); setQuery(""); }}
-          className={`flex-1 py-2 rounded-xl border-4 border-gray-950 font-bold text-xs uppercase tracking-wide transition-all ${mode === "pokemon" ? "bg-emerald-500 text-gray-950" : "bg-gray-900 text-gray-400"}`}
-        >
-          Buscar Pokémon
-        </button>
-        <button
-          onClick={() => { setMode("box"); setQuery(""); }}
-          className={`flex-1 py-2 rounded-xl border-4 border-gray-950 font-bold text-xs uppercase tracking-wide transition-all ${mode === "box" ? "bg-emerald-500 text-gray-950" : "bg-gray-900 text-gray-400"}`}
-        >
-          Ir para Box
-        </button>
-      </div>
-
+    // troque o wrapper externo:
+    <div className="bg-gray-800 border-4 border-gray-950 rounded-2xl p-3 sm:p-4 shadow-neo space-y-3 w-full">
+    <div className="flex gap-2">
+    <button
+        onClick={() => { setMode("pokemon"); setQuery(""); }}
+        className={`flex-1 py-2.5 px-2 rounded-xl border-4 border-gray-950 font-bold text-[10px] sm:text-xs uppercase tracking-wide transition-all ${mode === "pokemon" ? "bg-emerald-500 text-gray-950" : "bg-gray-900 text-gray-400"}`}
+    >
+        Buscar Pokémon
+    </button>
+    <button
+        onClick={() => { setMode("box"); setQuery(""); }}
+        className={`flex-1 py-2.5 px-2 rounded-xl border-4 border-gray-950 font-bold text-[10px] sm:text-xs uppercase tracking-wide transition-all ${mode === "box" ? "bg-emerald-500 text-gray-950" : "bg-gray-900 text-gray-400"}`}
+    >
+        Ir para Box
+    </button>
+    </div>
       <div className="relative">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
         <input
