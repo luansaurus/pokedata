@@ -102,7 +102,7 @@ export default function AdminPanelPage() {
     }
   };
 
-  const runPokemonSync = async () => {
+const runPokemonSync = async () => {
     setIsPokeRunning(true);
     setPokeProgress(0);
     setPokeLog([]);
@@ -131,6 +131,9 @@ export default function AdminPanelPage() {
 
           const genusEntry = specDetail.genera.find((g: any) => g.language.name === "en");
           const genusText = genusEntry ? genusEntry.genus : null;
+
+          // Captura a propriedade da espécie (true ou false)
+          const hasGenderDifferences = Boolean(specDetail.has_gender_differences);
 
           await Promise.all(specDetail.varieties.map(async (variety: any) => {
             const resPoke = await fetch(variety.pokemon.url);
@@ -168,6 +171,7 @@ export default function AdminPanelPage() {
               is_legendary: specDetail.is_legendary,
               is_mythical: specDetail.is_mythical,
               genus: genusText,
+              has_gender_differences: hasGenderDifferences, // <--- ADICIONADO AQUI
               games: Array.from(presentInGames),
               base_hp: baseStats.base_hp || 0,
               base_atk: baseStats.base_atk || 0,
@@ -191,7 +195,7 @@ export default function AdminPanelPage() {
 
         setPokeProgress(Math.min(offset + BATCH_SIZE, TOTAL_SPECIES));
       }
-      addPokeLog("✅ Sincronização de Pokémon, Genus e Mapeamento de Jogos concluída!");
+      addPokeLog("✅ Sincronização de Pokémon, Genus, Gênero e Mapeamento de Jogos concluída!");
     } catch (err: any) { addPokeLog(`❌ Erro: ${err.message}`); } finally { setIsPokeRunning(false); }
   };
 
@@ -248,7 +252,7 @@ export default function AdminPanelPage() {
     } catch (error: any) { addMoveLog(`❌ Erro: ${error.message}`); } finally { setIsMoveRunning(false); }
   };
 
-  const runItemsSync = async () => {
+const runItemsSync = async () => {
     setIsItemRunning(true);
     setItemProgress(0);
     setItemLog([]);
@@ -270,13 +274,18 @@ export default function AdminPanelPage() {
         await Promise.all(listData.results.map(async (item: any) => {
           const resDetail = await fetch(item.url);
           const detail = await resDetail.json();
+          
           const englishEffect = detail.effect_entries?.find((e: any) => e.language.name === "en");
+          
+          // Captura a categoria do item direto da API (ex: "standard-balls", "evolution", "held-items")
+          const itemCategory = detail.category?.name || null;
 
           itemsBatch.push({
             id: detail.id,
             name: detail.name,
             sprite: detail.sprites.default,
-            effect: englishEffect ? englishEffect.short_effect : null
+            effect: englishEffect ? englishEffect.short_effect : null,
+            category: itemCategory // <--- ADICIONADO AQUI
           });
         }));
 
@@ -284,8 +293,12 @@ export default function AdminPanelPage() {
         if (error) throw error;
         setItemProgress(Math.min(offset + BATCH_SIZE, totalItems));
       }
-      addItemLog("✅ Sincronização de Itens concluída!");
-    } catch (error: any) { addItemLog(`❌ Erro nos Itens: ${error.message}`); } finally { setIsItemRunning(false); }
+      addItemLog("✅ Sincronização de Itens concluída com categorias!");
+    } catch (error: any) { 
+      addItemLog(`❌ Erro nos Itens: ${error.message}`); 
+    } finally { 
+      setIsItemRunning(false); 
+    }
   };
 
   const runAbilitiesSync = async () => {
