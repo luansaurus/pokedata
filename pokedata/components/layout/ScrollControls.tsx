@@ -1,8 +1,10 @@
 "use client";
 import { useState, useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { ArrowUp, ArrowDown } from "lucide-react";
 
 export default function ScrollControls() {
+  const pathname = usePathname();
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
@@ -10,6 +12,10 @@ export default function ScrollControls() {
     window.addEventListener("scroll", toggleVisibility);
     return () => window.removeEventListener("scroll", toggleVisibility);
   }, []);
+
+  // Na tela de boxes do Home Organizer, os botões ficam em cima dos slots
+  // de pokémon e atrapalham o toque — melhor não renderizar ali.
+  if (pathname?.startsWith("/home-organizer")) return null;
 
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
   const scrollToBottom = () =>

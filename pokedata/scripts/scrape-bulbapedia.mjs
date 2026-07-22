@@ -30,9 +30,7 @@ async function inspectPage(pokemonName) {
   console.log(`Salvo em debug-${pokemonName}.html — abra e confira a seção "Game locations"`);
 }
 
-// Só nos importam esses jogos — os outros (Red, Gold, X/Y, etc.) já são cobertos
-// pela API automática + lógica de troca que você já tem no PokemonEncounters.tsx
-// No script, corrija o TARGET_GAME_MAP:
+const unmappedGameNames = new Set();
 const TARGET_GAME_MAP = {
   "Sword": ["sword"],
   "Shield": ["shield"],
@@ -40,9 +38,9 @@ const TARGET_GAME_MAP = {
   "Legends: Arceus": ["legends-arceus"],
   "Scarlet": ["scarlet"],
   "Violet": ["violet"],
-  "The Hidden Treasure of Area Zero (Scarlet)": ["scarlet"],
-  "The Hidden Treasure of Area Zero (Violet)": ["violet"],
-  "Legends: Z-A": ["legends-za"], // <- estava faltando
+  "The Hidden Treasure of Area Zero": ["scarlet","violet"],
+  "The Indigo Disk": ["scarlet","violet"],
+  "Legends: Z-A": ["legends-za"],
 };
 
 // termos que não são localizações de verdade, não vale inserir
@@ -90,9 +88,12 @@ function parseGameLocationsTable(html) {
     if (segments.length === 0) return;
 
     gameNames.forEach((gameName) => {
-      if (!TARGET_GAME_MAP[gameName]) return; // fora do nosso interesse, ignora
-      segments.forEach((seg) => rows.push({ gameName, ...seg }));
-    });
+    if (!TARGET_GAME_MAP[gameName]) {
+      unmappedGameNames.add(gameName); // NOVO: registra em vez de só ignorar
+      return;
+    }
+    segments.forEach((seg) => rows.push({ gameName, ...seg }));
+  });
   });
 
   return rows;
@@ -268,6 +269,15 @@ const allPokemon = (await fetchAllBasePokemon()).slice(0, 20); // remova o .slic
     saveProgress(progress); // salva a cada pokémon, pra poder interromper com Ctrl+C sem perder tudo
     await sleep(DELAY_MS);
   }
+
+  if (unmappedGameNames.size > 0) {
+  fs.writeFileSync(
+    "./unmapped-game-names.txt",
+    Array.from(unmappedGameNames).sort().join("\n"),
+    "utf-8"
+  );
+  console.log(`\n⚠ ${unmappedGameNames.size} nomes de jogo não mapeados salvos em unmapped-game-names.txt`);
+}
 
   console.log(`\nConcluído. ${progress.done.length} processados, ${progress.failed.length} com erro.`);
   console.log(`Confira ${ERROR_LOG_FILE} pros detalhes de erros, se houver.`);

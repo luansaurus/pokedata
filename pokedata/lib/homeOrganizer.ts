@@ -1,7 +1,11 @@
 import { supabase } from "./supabase";
 
 const BOX_SIZE = 30;
-const EXCLUDED_FORM_KEYWORDS = ["mega", "gmax", "gigantamax"];
+const EXCLUDED_FORM_KEYWORDS = [
+  "mega", "gmax", "gigantamax",
+  "cap", "cosplay", "starter", "totem", "star", "belle",
+  "phd", "libre", "spiky", "partner", 
+];
 
 export type OrganizationType = "game" | "national";
 
