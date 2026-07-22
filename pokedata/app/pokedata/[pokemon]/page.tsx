@@ -89,7 +89,7 @@ export default function PokemonDetailPage({ params }: { params: Promise<{ pokemo
         if (!res.ok) throw new Error();
         const pokeJson = await res.json();
 
-        const { data: dbPoke } = await supabase.from("pokemon").select("id, name, base_species_id, genus, is_legendary, is_mythical, form_name").eq("name", currentPokemon).single();
+        const { data: dbPoke } = await supabase.from("pokemon").select("id, name, base_species_id, genus, pokedex_text, is_legendary, is_mythical, form_name").eq("name", currentPokemon).single();
 
         if (dbPoke) {
           setDbPokemon(dbPoke);
@@ -269,7 +269,7 @@ export default function PokemonDetailPage({ params }: { params: Promise<{ pokemo
                  <div className="h-16 border-y-4 border-gray-950 bg-red-700 shadow-inner"></div>
               </div>
 
-              {/* TELA DIREITA: Tipagem, Genus, Formas, Stats e Abilities */}
+              {/* TELA DIREITA: Tipagem, genus, pokedex_text, Formas, Stats e Abilities */}
               <div className="flex-1 p-3 md:p-4 bg-poke-red border-t-8 md:border-t-0 border-gray-950 flex flex-col relative z-10">
                  
                  {/* Tipagem e Espécie agrupados */}
@@ -285,7 +285,12 @@ export default function PokemonDetailPage({ params }: { params: Promise<{ pokemo
                          );
                       })}
                     </div>
+                 
+                    <div>
+                      {dbPokemon?.pokedex_text && <p className="text-gray-400 font-black text-[10px] uppercase tracking-wider"><i><span className="text-white">{dbPokemon.pokedex_text}</span></i></p>}
+                    </div>
                  </div>
+                
 
                  {/* Botões para Formas Alternativas */}
                  {forms.length > 1 && (
