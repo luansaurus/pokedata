@@ -45,16 +45,39 @@ export interface GeneratedBox {
   slots: (BoxSlotData | null)[];
 }
 
+// Utilitário de lotes (usado para dividir arrays grandes e montar boxes)
+function chunk<T>(arr: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+  return out;
+}
+
 // 1. Lista base de pokémon, ordenada por jogo/DLC ou pokedex nacional
 async function fetchBasePokemonList(settings: OrganizerSettings): Promise<PokemonRow[]> {
   if (settings.organizationType === "national") {
-    const { data, error } = await supabase
-      .from("pokemon")
-      .select("id, name, sprite_default, sprite_shiny, base_species_id, form_name, has_gender_differences")
-      .is("base_species_id", null)
-      .order("id", { ascending: true });
-    if (error) throw error;
-    return data ?? [];
+    // PAGINAÇÃO para ignorar o limite de 1000 resultados do Supabase
+    let allData: PokemonRow[] = [];
+    let start = 0;
+    const step = 1000;
+    
+    while (true) {
+      const { data, error } = await supabase
+        .from("pokemon")
+        .select("id, name, sprite_default, sprite_shiny, base_species_id, form_name, has_gender_differences")
+        .is("base_species_id", null)
+        .order("id", { ascending: true })
+        .range(start, start + step - 1);
+        
+      if (error) throw error;
+      if (data && data.length > 0) {
+        allData.push(...data);
+        start += step;
+        if (data.length < step) break; // Chegou na última página
+      } else {
+        break;
+      }
+    }
+    return allData;
   }
 
   let versionGroupNames: string[] = [];
@@ -120,14 +143,22 @@ async function fetchBasePokemonList(settings: OrganizerSettings): Promise<Pokemo
     }
   }
 
-  const { data: pokemonRows, error: pokemonError } = await supabase
-    .from("pokemon")
-    .select("id, name, sprite_default, sprite_shiny, base_species_id, form_name, has_gender_differences")
-    .in("id", orderedPokemonIds)
-    .is("base_species_id", null);
-  if (pokemonError) throw pokemonError;
+  // BUSCA EM LOTES (Evita que o .in() quebre se houverem mais de 1000 IDs na Regional)
+  const pokemonRows: PokemonRow[] = [];
+  const idChunks = chunk(orderedPokemonIds, 500); 
+  
+  for (const idChunk of idChunks) {
+    const { data, error: pokemonError } = await supabase
+      .from("pokemon")
+      .select("id, name, sprite_default, sprite_shiny, base_species_id, form_name, has_gender_differences")
+      .in("id", idChunk)
+      .is("base_species_id", null);
+      
+    if (pokemonError) throw pokemonError;
+    if (data) pokemonRows.push(...data);
+  }
 
-  const byId = new Map((pokemonRows ?? []).map((p) => [p.id, p]));
+  const byId = new Map(pokemonRows.map((p) => [p.id, p]));
   return orderedPokemonIds.map((id) => byId.get(id)).filter((p): p is PokemonRow => !!p);
 }
 
@@ -136,14 +167,22 @@ async function expandWithForms(baseList: PokemonRow[]): Promise<PokemonRow[]> {
   if (baseList.length === 0) return baseList;
   const baseIds = baseList.map((p) => p.id);
 
-  const { data: forms, error } = await supabase
-    .from("pokemon")
-    .select("id, name, sprite_default, sprite_shiny, base_species_id, form_name, has_gender_differences")
-    .in("base_species_id", baseIds);
-  if (error) throw error;
+  // BUSCA EM LOTES (A Pokédex Nacional passa >1025 IDs, o que quebra o .in() do Supabase sem lotes)
+  const forms: PokemonRow[] = [];
+  const baseIdChunks = chunk(baseIds, 500);
+
+  for (const idChunk of baseIdChunks) {
+    const { data, error } = await supabase
+      .from("pokemon")
+      .select("id, name, sprite_default, sprite_shiny, base_species_id, form_name, has_gender_differences")
+      .in("base_species_id", idChunk);
+      
+    if (error) throw error;
+    if (data) forms.push(...data);
+  }
 
   const formsByBase = new Map<number, PokemonRow[]>();
-  for (const f of forms ?? []) {
+  for (const f of forms) {
     if (!f.form_name) continue;
     const lower = f.form_name.toLowerCase();
     if (EXCLUDED_FORM_KEYWORDS.some((kw) => lower.includes(kw))) continue;
@@ -159,12 +198,6 @@ async function expandWithForms(baseList: PokemonRow[]): Promise<PokemonRow[]> {
     expanded.push(...baseForms);
   }
   return expanded;
-}
-
-function chunk<T>(arr: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
-  return out;
 }
 
 function toSlot(p: PokemonRow, gender: "male" | "female" | null = null): BoxSlotData {
