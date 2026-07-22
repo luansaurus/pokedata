@@ -327,7 +327,7 @@ export default function PokemonDetailPage({ params }: { params: Promise<{ pokemo
                <div className="p-6 sm:p-8 bg-gray-900/10 min-h-[300px]">
                   {activeTab === "evolutions" && <PokemonEvolutions speciesUrl={data.species.url} activePokemon={data.name} accentColor={accentColor} onChangePokemon={changePokemonSilently} />}
                   {activeTab === "moves" && <PokemonMoves pokemonData={data} movesData={data.moves} dbGames={dbGames} accentColor={accentColor}  />}
-                  {activeTab === "encounters" && <PokemonEncounters pokemonData={data} encountersUrl={data.location_area_encounters} dbGames={dbGames} accentColor={accentColor} />}
+                  {activeTab === "encounters" && <PokemonEncounters pokemonData={data} encountersUrl={data.location_area_encounters} dbGames={dbGames} accentColor={accentColor} onChangePokemon={changePokemonSilently} />}
                </div>
             </div>
 

@@ -1,7 +1,9 @@
 import fetch from "node-fetch";
 import * as cheerio from "cheerio";
 import { createClient } from "@supabase/supabase-js";
+import fs from "fs";
 import "dotenv/config";
+
 
 // use a SERVICE ROLE key aqui (não a anon key), só localmente, nunca commitar
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -10,17 +12,6 @@ const USER_AGENT = "PokedataApp-EncounterImporter/1.0 (contato: seu-email@exempl
 const DELAY_MS = 1200; // seja educado com a API deles
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// mapeia o "nome do jogo" que aparece no Bulbapedia -> api_name da sua tabela games
-// PRECISA SER AJUSTADO/EXPANDIDO por você depois de ver os nomes reais retornados
-const GAME_NAME_MAP = {
-  "Sword": "sword",
-  "Shield": "shield",
-  "Legends: Arceus": "legends-arceus",
-  "Scarlet": "scarlet",
-  "Violet": "violet",
-  "Legends: Z-A": "legends-za"
-};
 
 async function fetchRenderedSection(pageTitle) {
   const url = `https://bulbapedia.bulbagarden.net/w/api.php?action=parse&page=${encodeURIComponent(pageTitle)}&prop=text&format=json&formatversion=2`;
@@ -41,15 +32,17 @@ async function inspectPage(pokemonName) {
 
 // Só nos importam esses jogos — os outros (Red, Gold, X/Y, etc.) já são cobertos
 // pela API automática + lógica de troca que você já tem no PokemonEncounters.tsx
+// No script, corrija o TARGET_GAME_MAP:
 const TARGET_GAME_MAP = {
   "Sword": ["sword"],
   "Shield": ["shield"],
-  "Expansion Pass": ["sword", "shield"], // aparece em ambos, sem distinguir na página
+  "Expansion Pass": ["sword", "shield"],
   "Legends: Arceus": ["legends-arceus"],
   "Scarlet": ["scarlet"],
   "Violet": ["violet"],
   "The Hidden Treasure of Area Zero (Scarlet)": ["scarlet"],
   "The Hidden Treasure of Area Zero (Violet)": ["violet"],
+  "Legends: Z-A": ["legends-za"], // <- estava faltando
 };
 
 // termos que não são localizações de verdade, não vale inserir
@@ -105,21 +98,40 @@ function parseGameLocationsTable(html) {
   return rows;
 }
 
-// Resolve o pokemon_id certo (base ou forma alternativa) a partir da anotação de forma
-async function resolvePokemonId(basePokemonId, form) {
-  if (!form) return basePokemonId;
+// Mapeia o rótulo em inglês do Bulbapedia -> pedaço esperado no form_name do seu banco
+// Confirmado pelo renderFormButton do seu page.tsx: alola / galar / hisui / paldea (sem sufixo -an/-ian)
+const FORM_LABEL_TO_DB_FORM = {
+  kantonian: null, // é a própria espécie base, sem form_name separado
+  alolan: "alola",
+  galarian: "galar",
+  hisuian: "hisui",
+  paldean: "paldea",
+};
+
+async function resolvePokemonId(basePokemonId, formLabel) {
+  if (!formLabel) return basePokemonId;
+
+  const dbFormKey = FORM_LABEL_TO_DB_FORM[formLabel];
+  if (!dbFormKey) return basePokemonId; // Kantonian ou rótulo desconhecido = espécie base
+
   const { data } = await supabase
     .from("pokemon")
     .select("id, form_name")
     .eq("base_species_id", basePokemonId);
 
   const match = (data ?? []).find((p) =>
-    p.form_name?.toLowerCase().includes(form.toLowerCase())
+    p.form_name?.toLowerCase().includes(dbFormKey)
   );
-  return match ? match.id : basePokemonId; // se não achar a forma, cai pro base como fallback
+
+  if (!match) {
+    console.warn(`  ⚠ Forma "${formLabel}" (esperado "${dbFormKey}") não encontrada no banco pro pokemon_id base ${basePokemonId}. Usando base como fallback.`);
+  }
+
+  return match ? match.id : basePokemonId;
 }
 
 const DRY_RUN = false; // deixe true pra só conferir no console antes de gravar no banco
+
 
 async function importPokemon(basePokemonId, pokemonName, dbGameIdByApiName) {
   console.log(`\nProcessando ${pokemonName}...`);
@@ -172,17 +184,93 @@ async function importPokemon(basePokemonId, pokemonName, dbGameIdByApiName) {
 }
 
 async function main() {
+
+const PROGRESS_FILE = "./import-progress.json";
+const ERROR_LOG_FILE = "./import-errors.log";
+
+function loadProgress() {
+  if (!fs.existsSync(PROGRESS_FILE)) return { done: [], failed: [] };
+  return JSON.parse(fs.readFileSync(PROGRESS_FILE, "utf-8"));
+}
+
+function saveProgress(progress) {
+  fs.writeFileSync(PROGRESS_FILE, JSON.stringify(progress, null, 2), "utf-8");
+}
+
+function logError(message) {
+  fs.appendFileSync(ERROR_LOG_FILE, `[${new Date().toISOString()}] ${message}\n`, "utf-8");
+}
+
+async function fetchAllBasePokemon() {
+  const { data, error } = await supabase
+    .from("pokemon")
+    .select("id, name")
+    .is("base_species_id", null)
+    .order("id", { ascending: true });
+  if (error) throw error;
+  return data ?? [];
+}
+
+// checa se esse pokémon (espécie) já tem QUALQUER registro importado do bulbapedia
+// evita reprocessar quem já foi feito, mesmo sem o arquivo de progresso (ex: rodou em outra máquina)
+async function alreadyImported(basePokemonId) {
+  const { data } = await supabase
+    .from("pokemon")
+    .select("id")
+    .or(`id.eq.${basePokemonId},base_species_id.eq.${basePokemonId}`);
+
+  const ids = (data ?? []).map((p) => p.id);
+  if (ids.length === 0) return false;
+
+  const { count } = await supabase
+    .from("manual_encounters")
+    .select("id", { count: "exact", head: true })
+    .in("pokemon_id", ids)
+    .eq("source", "bulbapedia_import");
+
+  return (count ?? 0) > 0;
+}
+
   const { data: games } = await supabase.from("games").select("id, api_name");
   const dbGameIdByApiName = Object.fromEntries(games.map((g) => [g.api_name, g.id]));
 
-  const pilotList = [{ id: 37, name: "Vulpix" }]; // confirme esse ID no seu banco
+const allPokemon = (await fetchAllBasePokemon()).slice(0, 20); // remova o .slice depois de validar
+  const progress = loadProgress();
+  const doneSet = new Set(progress.done);
 
-  for (const p of pilotList) {
-    await importPokemon(p.id, p.name, dbGameIdByApiName);
+  console.log(`Total de espécies no banco: ${allPokemon.length}`);
+  console.log(`Já processadas (checkpoint local): ${doneSet.size}`);
+
+  for (const p of allPokemon) {
+    if (doneSet.has(p.id)) {
+      continue; // já processado nesta sessão/máquina, pula sem gastar requisição
+    }
+
+    const skip = await alreadyImported(p.id);
+    if (skip) {
+      console.log(`[SKIP] ${p.name} já tem dados importados, pulando.`);
+      progress.done.push(p.id);
+      saveProgress(progress);
+      continue;
+    }
+
+    try {
+      // capitaliza a primeira letra pra bater com o título da página do Bulbapedia
+      const pageName = p.name.charAt(0).toUpperCase() + p.name.slice(1);
+      await importPokemon(p.id, pageName, dbGameIdByApiName);
+      progress.done.push(p.id);
+    } catch (err) {
+      console.error(`[ERRO] ${p.name}: ${err.message}`);
+      logError(`${p.name} (id ${p.id}): ${err.message}`);
+      progress.failed.push({ id: p.id, name: p.name, error: err.message });
+    }
+
+    saveProgress(progress); // salva a cada pokémon, pra poder interromper com Ctrl+C sem perder tudo
     await sleep(DELAY_MS);
   }
+
+  console.log(`\nConcluído. ${progress.done.length} processados, ${progress.failed.length} com erro.`);
+  console.log(`Confira ${ERROR_LOG_FILE} pros detalhes de erros, se houver.`);
 }
 
-// Descomente UMA das linhas abaixo pra rodar:
-//inspectPage("Vulpix");   // 1º: rode isso, abra o HTML salvo, ajuste os seletores
- main();                  // 2º: só depois de validar o parser
+main();

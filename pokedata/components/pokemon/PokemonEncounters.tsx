@@ -2,15 +2,18 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Loader2, MapPin, AlertCircle, Gamepad2, Layers, Pickaxe, Footprints, RefreshCcw, ArrowRightLeft, HelpCircle, Plus, Trash2 } from "lucide-react";
+import { Loader2, MapPin, AlertCircle, Gamepad2, Layers, Pickaxe, Footprints, RefreshCcw, ArrowRightLeft, HelpCircle, Plus, Trash2, X } from "lucide-react";
 import { useUser } from "../../contexts/UserContext";
 import { supabase } from "../../lib/supabase";
+
 const NO_ENCOUNTER_DATA_GROUPS = new Set([
   "sword-shield",
   "legends-arceus",
   "scarlet-violet",
   "legends-za",
 ]);
+
+const DLC_KEYWORDS = /kitakami|blueberry|isle.?of.?armor|crown.?tundra|dlc|expansion/i;
 
 interface ManualEncounter {
   id: string;
@@ -19,6 +22,7 @@ interface ManualEncounter {
   level_range: string | null;
   notes: string | null;
   source_url: string | null;
+  source: "manual" | "bulbapedia_import";
 }
 
 interface GameInfo {
@@ -50,7 +54,12 @@ interface EncounterData {
   noApiData: boolean;
 }
 
-const DLC_KEYWORDS = /kitakami|blueberry|isle.?of.?armor|crown.?tundra|hisui|dlc|expansion/i;
+interface PokemonFormInfo {
+  id: number;
+  name: string;
+  form_name: string | null;
+  base_species_id: number | null;
+}
 
 const translateMethod = (methodName: string) => {
   const methods: Record<string, string> = {
@@ -69,58 +78,132 @@ const translateMethod = (methodName: string) => {
   return methods[methodName] || methodName.replace(/-/g, " ");
 };
 
-
-export default function PokemonEncounters({ pokemonData, encountersUrl, dbGames, accentColor }: { pokemonData: any, encountersUrl: string, dbGames: GameInfo[], accentColor?: string }) {
-  const searchParams = useSearchParams();
+export default function PokemonEncounters({ pokemonData, encountersUrl, dbGames, accentColor, onChangePokemon }: { pokemonData: any, encountersUrl: string, dbGames: GameInfo[], accentColor?: string, onChangePokemon?: (name: string) => void }) {
+    const searchParams = useSearchParams();
   const router = useRouter();
   const selectedGameParam = searchParams.get("game");
+  const { profile } = useUser();
+  const profileAny = profile as any;
 
   const [encounters, setEncounters] = useState<Record<string, EncounterData>>({});
   const [loading, setLoading] = useState(true);
   const [evolvesFrom, setEvolvesFrom] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<string>("all");
+  const [manualByGame, setManualByGame] = useState<Record<number, ManualEncounter[]>>({});
+  const [addingForGame, setAddingForGame] = useState<number | null>(null);
+  const [formInfo, setFormInfo] = useState<PokemonFormInfo | null>(null);
+  const [siblingForms, setSiblingForms] = useState<PokemonFormInfo[]>([]);
 
   useEffect(() => {
     if (selectedGameParam) setActiveFilter(selectedGameParam);
   }, [selectedGameParam]);
 
+  const refreshManual = async () => {
+    const { data: manualData } = await supabase
+      .from("manual_encounters")
+      .select("id, game_id, location, method, level_range, notes, source_url, source")
+      .eq("pokemon_id", pokemonData.id);
+
+    const manualGrouped: Record<number, ManualEncounter[]> = {};
+    manualData?.forEach((m: any) => {
+      if (!manualGrouped[m.game_id]) manualGrouped[m.game_id] = [];
+      manualGrouped[m.game_id].push(m);
+    });
+    setManualByGame(manualGrouped);
+  };
+
+  const handleAddManual = async (gameId: number, form: { location: string; method: string; level_range: string; notes: string; source_url: string }) => {
+    await supabase.from("manual_encounters").insert({
+      pokemon_id: pokemonData.id,
+      game_id: gameId,
+      location: form.location,
+      method: form.method || null,
+      level_range: form.level_range || null,
+      notes: form.notes || null,
+      source_url: form.source_url || null,
+      source: "manual",
+      created_by: profileAny?.id ?? null,
+    });
+    setAddingForGame(null);
+    await refreshManual();
+  };
+
+  const handleDeleteManual = async (id: string) => {
+    await supabase.from("manual_encounters").delete().eq("id", id);
+    await refreshManual();
+  };
+
   useEffect(() => {
-    const fetchEncounters = async () => {
-      try {
-        setLoading(true);
+const fetchEncounters = async () => {
+  try {
+    setLoading(true);
 
-        const speciesRes = await fetch(pokemonData.species.url);
-        const speciesData = await speciesRes.json();
-        setEvolvesFrom(speciesData.evolves_from_species?.name || null);
+    const speciesRes = await fetch(pokemonData.species.url);
+    const speciesData = await speciesRes.json();
+    setEvolvesFrom(speciesData.evolves_from_species?.name || null);
 
-        // 1. Encontros reais vindos da API
-        const res = await fetch(encountersUrl);
-        const wildData = await res.json();
+    // 1. Encontros reais vindos da API (específico da variante atual)
+    const res = await fetch(encountersUrl);
+    const wildData = await res.json();
 
-        // 2. Em quais pokedexes (do banco) esse pokémon aparece, com nome da pokedex
-        const { data: dexEntries } = await supabase
-          .from("game_pokedex_pokemon")
-          .select("game_pokedexes ( version_group_name, name )")
-          .eq("pokemon_id", pokemonData.id);
+    // 2. Informações de forma — PRECISA vir antes da consulta de pokedex,
+    //    porque pertencimento a uma Pokédex regional é registrado pela espécie base,
+    //    não pela variante (Alolan Vulpix usa o mesmo pokemon_id que Vulpix normal ali)
+    const { data: formRow } = await supabase
+      .from("pokemon")
+      .select("id, name, form_name, base_species_id")
+      .eq("id", pokemonData.id)
+      .single();
+    setFormInfo(formRow ?? null);
 
-        // agrupa: version_group -> nomes das pokedexes em que ele aparece nesse grupo
-        const dexByVersionGroup: Record<string, string[]> = {};
-        dexEntries?.forEach((entry: any) => {
-          const vg = entry.game_pokedexes?.version_group_name;
-          const name = entry.game_pokedexes?.name ?? "";
-          if (!vg) return;
-          if (!dexByVersionGroup[vg]) dexByVersionGroup[vg] = [];
-          dexByVersionGroup[vg].push(name);
-        });
+    const dexLookupId = formRow?.base_species_id ?? formRow?.id ?? pokemonData.id;
 
-        // DLC-only = todas as pokedexes em que ele aparece nesse grupo batem com o padrão de DLC
-        const isDlcOnlyForGroup = (vg: string) => {
-          const dexNames = dexByVersionGroup[vg];
-          if (!dexNames || dexNames.length === 0) return false;
-          return dexNames.every((n) => DLC_KEYWORDS.test(n));
-        };
+    if (formRow) {
+      const rootId = formRow.base_species_id ?? formRow.id;
+      const { data: forms } = await supabase
+        .from("pokemon")
+        .select("id, name, form_name, base_species_id")
+        .or(`id.eq.${rootId},base_species_id.eq.${rootId}`)
+        .order("id", { ascending: true });
+      setSiblingForms(forms ?? []);
+    }
 
-        const grouped: Record<string, EncounterData> = {};
+    // 3. Em quais pokedexes (do banco) essa ESPÉCIE aparece, com nome da pokedex
+    const { data: dexEntries } = await supabase
+      .from("game_pokedex_pokemon")
+      .select("game_pokedexes ( version_group_name, name )")
+      .eq("pokemon_id", dexLookupId); // <- usa dexLookupId, não pokemonData.id
+
+    const dexByVersionGroup: Record<string, string[]> = {};
+    dexEntries?.forEach((entry: any) => {
+      const vg = entry.game_pokedexes?.version_group_name;
+      const name = entry.game_pokedexes?.name ?? "";
+      if (!vg) return;
+      if (!dexByVersionGroup[vg]) dexByVersionGroup[vg] = [];
+      dexByVersionGroup[vg].push(name);
+    });
+
+    const isDlcOnlyForGroup = (vg: string) => {
+      const dexNames = dexByVersionGroup[vg];
+      if (!dexNames || dexNames.length === 0) return false;
+      return dexNames.every((n) => DLC_KEYWORDS.test(n));
+    };
+
+    // 4. Encontros manuais cadastrados (curadoria / import Bulbapedia) — continua usando
+    //    pokemonData.id exato, porque aqui SIM cada forma tem seus próprios registros
+    const { data: manualData } = await supabase
+      .from("manual_encounters")
+      .select("id, game_id, location, method, level_range, notes, source_url, source")
+      .eq("pokemon_id", pokemonData.id);
+
+    const manualGrouped: Record<number, ManualEncounter[]> = {};
+    manualData?.forEach((m: any) => {
+      if (!manualGrouped[m.game_id]) manualGrouped[m.game_id] = [];
+      manualGrouped[m.game_id].push(m);
+    });
+    setManualByGame(manualGrouped);
+
+    const grouped: Record<string, EncounterData> = {};
 
         // A. Preenche com dados REAIS de captura vindos da API
         wildData.forEach((location: any) => {
@@ -152,7 +235,7 @@ export default function PokemonEncounters({ pokemonData, encountersUrl, dbGames,
           });
         });
 
-        // B. Garante que todo jogo em que ele existe na pokedex do banco apareça (mesmo sem encontro selvagem)
+        // B. Garante que todo jogo em que ele existe na pokedex do banco apareça
         dbGames.forEach((game) => {
           const inDex = !!dexByVersionGroup[game.version_group];
           if (!inDex || grouped[game.api_name]) return;
@@ -230,6 +313,50 @@ export default function PokemonEncounters({ pokemonData, encountersUrl, dbGames,
 
   return (
     <div className="animate-fade-in space-y-8">
+
+      {/* AVISO DE FORMA ALTERNATIVA */}
+      {formInfo && siblingForms.length > 1 && (
+        <div className="bg-gray-800 border-4 border-[#00E5FF] rounded-2xl p-4 shadow-neo flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex-1">
+            <p className="text-xs font-black uppercase tracking-widest text-[#00E5FF] flex items-center gap-2">
+              <Layers size={14} />
+              {formInfo.base_species_id ? `Forma: ${formInfo.form_name?.replace(/-/g, " ") ?? "Alternativa"}` : "Forma Padrão"}
+            </p>
+            <p className="text-[11px] text-gray-400 font-bold mt-1">
+              As localizações abaixo são específicas desta forma. Cada forma pode ser encontrada em jogos e locais diferentes.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {siblingForms.map((f) => {
+              const isCurrent = f.id === pokemonData.id;
+              const label = f.base_species_id ? (f.form_name?.replace(/-/g, " ") ?? f.name) : "Padrão";
+
+              if (isCurrent) {
+                return (
+                  <span
+                    key={f.id}
+                    className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wide border-2 bg-[#00E5FF] text-gray-950 border-gray-950"
+                  >
+                    {label} (atual)
+                  </span>
+                );
+              }
+
+              return (
+                <button
+                key={f.id}
+                onClick={() => onChangePokemon ? onChangePokemon(f.name) : router.push(`/pokedata/${f.name}`)}
+                className="..."
+              >
+                {label}
+              </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* FILTRO DE VERSÕES */}
       {Object.keys(encounters).length > 1 && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-800 p-5 rounded-2xl border-4 border-gray-950 shadow-neo">
           <div>
@@ -269,6 +396,7 @@ export default function PokemonEncounters({ pokemonData, encountersUrl, dbGames,
         </div>
       )}
 
+      {/* GRID DE JOGOS */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {entriesToDisplay.map((info) => (
           <div key={info.title} className="bg-gray-200 border-4 border-gray-950 p-5 rounded-2xl shadow-neo transition-transform hover:-translate-y-1 flex flex-col relative overflow-hidden group">
@@ -322,6 +450,49 @@ export default function PokemonEncounters({ pokemonData, encountersUrl, dbGames,
                     </li>
                   ))}
                 </ul>
+              ) : manualByGame[info.id]?.length > 0 ? (
+                <div className="space-y-3">
+                  <ul className="space-y-3 max-h-64 overflow-y-auto custom-scrollbar pr-2">
+                    {manualByGame[info.id].map((m) => (
+                      <li key={m.id} className="bg-white p-3 rounded-xl border-2 border-gray-950 shadow-inner relative">
+                        <div className="flex justify-between items-start gap-2 mb-1">
+                          <span className="text-sm font-black capitalize flex items-start gap-2 text-gray-950 leading-tight pr-6">
+                            <MapPin size={16} className="text-poke-red shrink-0 mt-0.5" />
+                            {m.location}
+                          </span>
+                          {profileAny?.is_admin && (
+                            <button onClick={() => handleDeleteManual(m.id)} className="absolute top-2 right-2 text-gray-400 hover:text-red-500">
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
+                        {m.method && (
+                          <p className="pl-6 text-[11px] font-bold text-gray-600 uppercase tracking-wider flex items-center gap-1.5">
+                            <Footprints size={12} className="text-gray-400" /> {m.method}
+                            {m.level_range && <span className="ml-2 font-pixel text-[10px] bg-gray-300 border-2 border-gray-950 px-2 py-0.5 rounded-lg text-gray-950">Lv. {m.level_range}</span>}
+                          </p>
+                        )}
+                        {m.notes && <p className="pl-6 text-xs text-gray-500 mt-1">{m.notes}</p>}
+                        <p className="pl-6 text-[9px] mt-1 uppercase font-bold flex items-center gap-1">
+                          {m.source === "bulbapedia_import" ? (
+                            <span className="text-poke-yellow">⚠ Importado (não revisado)</span>
+                          ) : (
+                            <span className="text-emerald-500">✓ Confirmado manualmente</span>
+                          )}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                  {profileAny?.is_admin && (
+                    <AdminAddEncounterForm
+                      gameId={info.id}
+                      onSubmit={handleAddManual}
+                      onCancel={() => setAddingForGame(null)}
+                      isOpen={addingForGame === info.id}
+                      onOpen={() => setAddingForGame(info.id)}
+                    />
+                  )}
+                </div>
               ) : (
                 <div className="p-4 bg-gray-900 rounded-xl border-2 border-gray-950 shadow-inner text-sm flex flex-col h-full justify-center">
                   {evolvesFrom ? (
@@ -356,9 +527,20 @@ export default function PokemonEncounters({ pokemonData, encountersUrl, dbGames,
                       <p className="flex items-center gap-2 mb-2 font-black uppercase tracking-widest text-white text-[11px]">
                         <HelpCircle size={16} className="text-gray-400" /> Localização Não Mapeada
                       </p>
-                      <p className="pl-6 text-gray-400 text-xs leading-relaxed font-bold">
-                        Este Pokémon está presente na Pokédex de {info.title}, mas a PokéAPI ainda não possui dados detalhados de rotas/locais para este jogo. Ele provavelmente é capturável na natureza — consulte um guia específico do jogo para o local exato.
+                      <p className="pl-6 text-gray-400 text-xs leading-relaxed font-bold mb-3">
+                        Este Pokémon está na Pokédex de {info.title}, mas ainda não temos dados de localização cadastrados.
                       </p>
+                      {profileAny?.is_admin && (
+                        <div className="pl-6">
+                          <AdminAddEncounterForm
+                            gameId={info.id}
+                            onSubmit={handleAddManual}
+                            onCancel={() => setAddingForGame(null)}
+                            isOpen={addingForGame === info.id}
+                            onOpen={() => setAddingForGame(info.id)}
+                          />
+                        </div>
+                      )}
                     </>
                   ) : (
                     <>
@@ -375,6 +557,62 @@ export default function PokemonEncounters({ pokemonData, encountersUrl, dbGames,
             </div>
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+function AdminAddEncounterForm({
+  gameId, onSubmit, onCancel, isOpen, onOpen,
+}: {
+  gameId: number;
+  onSubmit: (gameId: number, form: any) => Promise<void>;
+  onCancel: () => void;
+  isOpen: boolean;
+  onOpen: () => void;
+}) {
+  const [location, setLocation] = useState("");
+  const [method, setMethod] = useState("");
+  const [levelRange, setLevelRange] = useState("");
+  const [notes, setNotes] = useState("");
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  if (!isOpen) {
+    return (
+      <button
+        onClick={onOpen}
+        className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wide text-gray-950 bg-poke-yellow border-2 border-gray-950 px-3 py-2 rounded-xl shadow-neo hover:bg-yellow-400 active:translate-y-0.5 transition-all"
+      >
+        <Plus size={14} /> Cadastrar localização
+      </button>
+    );
+  }
+
+  const handleSave = async () => {
+    if (!location.trim()) return;
+    setSaving(true);
+    await onSubmit(gameId, { location, method, level_range: levelRange, notes, source_url: sourceUrl });
+    setSaving(false);
+    setLocation(""); setMethod(""); setLevelRange(""); setNotes(""); setSourceUrl("");
+  };
+
+  return (
+    <div className="bg-gray-900 border-2 border-gray-950 rounded-xl p-3 space-y-2">
+      <input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Local (ex: Rota 3)" className="w-full bg-gray-950 border-2 border-gray-700 rounded-lg px-2 py-1.5 text-xs text-white" />
+      <div className="flex gap-2">
+        <input value={method} onChange={(e) => setMethod(e.target.value)} placeholder="Método (ex: Grama alta)" className="flex-1 bg-gray-950 border-2 border-gray-700 rounded-lg px-2 py-1.5 text-xs text-white" />
+        <input value={levelRange} onChange={(e) => setLevelRange(e.target.value)} placeholder="Lv. (ex: 12-15)" className="w-24 bg-gray-950 border-2 border-gray-700 rounded-lg px-2 py-1.5 text-xs text-white" />
+      </div>
+      <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Observações (opcional)" className="w-full bg-gray-950 border-2 border-gray-700 rounded-lg px-2 py-1.5 text-xs text-white" />
+      <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="Fonte (link, opcional)" className="w-full bg-gray-950 border-2 border-gray-700 rounded-lg px-2 py-1.5 text-xs text-white" />
+      <div className="flex gap-2">
+        <button onClick={handleSave} disabled={saving || !location.trim()} className="flex-1 bg-emerald-500 disabled:opacity-40 text-gray-950 font-black text-[10px] uppercase py-2 rounded-lg">
+          {saving ? "Salvando..." : "Salvar"}
+        </button>
+        <button onClick={onCancel} className="px-3 bg-gray-700 text-gray-300 font-black text-[10px] uppercase py-2 rounded-lg">
+          Cancelar
+        </button>
       </div>
     </div>
   );
