@@ -472,7 +472,7 @@ const fetchEncounters = async () => {
                             {m.level_range && <span className="ml-2 font-pixel text-[10px] bg-gray-300 border-2 border-gray-950 px-2 py-0.5 rounded-lg text-gray-950">Lv. {m.level_range}</span>}
                           </p>
                         )}
-                        {m.notes && <p className="pl-6 text-xs text-gray-500 mt-1">{m.notes}</p>}
+                        {profileAny?.is_admin && m.notes && <p className="pl-6 text-xs text-gray-500 mt-1">{m.notes}</p>}
                         <p className="pl-6 text-[9px] mt-1 uppercase font-bold flex items-center gap-1">
                           {m.source === "bulbapedia_import" ? (
                             <span className="text-poke-yellow">⚠ Importado (não revisado)</span>
