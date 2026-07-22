@@ -124,7 +124,7 @@ export default function HomeOrganizerPage() {
             onClick={() => setView("list")} 
             className="flex items-center gap-2 font-black text-xs sm:text-sm uppercase tracking-widest text-gray-300 hover:text-[#00E5FF] transition-colors bg-gray-950 px-4 py-2.5 rounded-xl border-2 border-gray-900 shadow-inner hover:border-gray-800"
           >
-            <ArrowLeft size={18} /> Organizações
+            <ArrowLeft size={18} /> Outras caixas
           </button>
           
           {activeBox && (
@@ -147,7 +147,7 @@ export default function HomeOrganizerPage() {
 
         {!loading && boxes.length === 0 && (
           <div className="text-center text-gray-500 py-16 bg-gray-800 border-4 border-gray-950 rounded-3xl shadow-neo font-black uppercase tracking-widest text-xs">
-            Essa organização não tem boxes (talvez você tenha excluído todas).
+            Não existem caixas para organizar (talvez você tenha excluído todas).
           </div>
         )}
 

@@ -52,7 +52,7 @@ export default function OrganizerList({ onSelect, onCreateNew }: Props) {
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-gray-800 border-4 border-gray-950 p-6 rounded-3xl shadow-neo">
         <div>
             <h1 className="text-2xl font-black uppercase text-white tracking-widest flex items-center gap-3">
-                <Database className="text-[#00E5FF]" size={28} /> Minhas Organizações
+                <Database className="text-[#00E5FF]" size={28} /> Minhas Caixas
             </h1>
             <p className="text-gray-400 font-bold text-xs uppercase tracking-widest mt-1">Gerencie suas caixas e progressos.</p>
         </div>

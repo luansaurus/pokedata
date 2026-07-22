@@ -30,7 +30,7 @@ export default function Header({ onNavigate }: HeaderProps) {
     { name: "Painel", path: "/dashboard", icon: <FaTrophy className="text-poke-yellow" /> },
     { name: "Pokédex", path: "/pokedata", img: ITEMS.pokedex },
     { name: "Times", path: "/team-builder", icon: <FaGamepad className="text-poke-blue" /> },
-    { name: "Organizer", path: "/home-organizer", icon: <FaBriefcase className="text-white" /> },
+    { name: "Organizador", path: "/home-organizer", icon: <FaBriefcase className="text-white" /> },
     { name: "Geral", path: "/geral", icon: <FaDatabase className="text-purple-400" /> }
   ];
 
