@@ -313,49 +313,6 @@ const fetchEncounters = async () => {
 
   return (
     <div className="animate-fade-in space-y-8">
-
-      {/* AVISO DE FORMA ALTERNATIVA */}
-      {formInfo && siblingForms.length > 1 && (
-        <div className="bg-gray-800 border-4 border-[#00E5FF] rounded-2xl p-4 shadow-neo flex flex-col sm:flex-row sm:items-center gap-3">
-          <div className="flex-1">
-            <p className="text-xs font-black uppercase tracking-widest text-[#00E5FF] flex items-center gap-2">
-              <Layers size={14} />
-              {formInfo.base_species_id ? `Forma: ${formInfo.form_name?.replace(/-/g, " ") ?? "Alternativa"}` : "Forma Padrão"}
-            </p>
-            <p className="text-[11px] text-gray-400 font-bold mt-1">
-              As localizações abaixo são específicas desta forma. Cada forma pode ser encontrada em jogos e locais diferentes.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {siblingForms.map((f) => {
-              const isCurrent = f.id === pokemonData.id;
-              const label = f.base_species_id ? (f.form_name?.replace(/-/g, " ") ?? f.name) : "Padrão";
-
-              if (isCurrent) {
-                return (
-                  <span
-                    key={f.id}
-                    className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wide border-2 bg-[#00E5FF] text-gray-950 border-gray-950"
-                  >
-                    {label} (atual)
-                  </span>
-                );
-              }
-
-              return (
-                <button
-                key={f.id}
-                onClick={() => onChangePokemon ? onChangePokemon(f.name) : router.push(`/pokedata/${f.name}`)}
-                className="..."
-              >
-                {label}
-              </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       {/* FILTRO DE VERSÕES */}
       {Object.keys(encounters).length > 1 && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-800 p-5 rounded-2xl border-4 border-gray-950 shadow-neo">

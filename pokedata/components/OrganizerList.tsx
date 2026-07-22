@@ -4,6 +4,9 @@ import { useState, useEffect, useCallback } from "react";
 import { useUser } from "../contexts/UserContext";
 import { listOrganizerSettings, deleteOrganizerSetting } from "../lib/homeOrganizer";
 import ConfirmModal from "./ConfirmModal";
+import { supabase } from "../lib/supabase";
+
+const NATIONAL_DEX_LOGO = "https://archives.bulbagarden.net/media/upload/c/cc/HOME_HOME_icon.png";
 
 interface Props {
   onSelect: (settingsId: string) => void;
@@ -13,9 +16,25 @@ interface Props {
 export default function OrganizerList({ onSelect, onCreateNew }: Props) {
   const { profile } = useUser();
   const [settings, setSettings] = useState<any[]>([]);
+  const [gameLogos, setGameLogos] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // Busca rápida das logos direto da tabela games para não precisarmos alterar a lib
+  useEffect(() => {
+    const fetchLogos = async () => {
+      const { data } = await supabase.from("games").select("id, logo").not("logo", "is", null);
+      if (data) {
+        const logosMap = data.reduce((acc, game) => {
+          acc[game.id] = game.logo;
+          return acc;
+        }, {} as Record<number, string>);
+        setGameLogos(logosMap);
+      }
+    };
+    fetchLogos();
+  }, []);
 
   const refresh = useCallback(async () => {
     if (!profile) return;
@@ -52,7 +71,7 @@ export default function OrganizerList({ onSelect, onCreateNew }: Props) {
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-gray-800 border-4 border-gray-950 p-6 rounded-3xl shadow-neo">
         <div>
             <h1 className="text-2xl font-black uppercase text-white tracking-widest flex items-center gap-3">
-                <Database className="text-[#00E5FF]" size={28} /> Minhas Caixas
+                <Database className="text-[#00E5FF]" size={28} /> Minhas Organizações
             </h1>
             <p className="text-gray-400 font-bold text-xs uppercase tracking-widest mt-1">Gerencie suas caixas e progressos.</p>
         </div>
@@ -75,15 +94,28 @@ export default function OrganizerList({ onSelect, onCreateNew }: Props) {
 
       {/* LISTA DE ORGANIZAÇÕES */}
       <div className="grid grid-cols-1 gap-4">
-        {settings.map((s) => (
+        {settings.map((s) => {
+          // Lógica do Logo: Se for National Dex, usa a logo do HOME. Senão, procura a logo do jogo correspondente.
+          const logoUrl = s.organization_type === "national" 
+            ? NATIONAL_DEX_LOGO 
+            : (s.game_id ? gameLogos[s.game_id] : null);
+
+          return (
             <div
             key={s.id}
             className="flex flex-col sm:flex-row sm:items-center justify-between bg-gray-800 border-4 border-gray-950 rounded-3xl p-5 shadow-neo transition-transform hover:-translate-y-1 hover:border-[#00E5FF] group gap-4"
             >
             <button onClick={() => onSelect(s.id)} className="flex-1 text-left flex items-start gap-4">
-                <div className="w-12 h-12 bg-gray-950 border-2 border-gray-800 rounded-xl flex items-center justify-center shrink-0 shadow-inner group-hover:border-[#00E5FF] transition-colors">
-                    <Database size={24} className="text-[#00E5FF]" />
+                
+                {/* ÍCONE DINÂMICO: LOGO DO HOME, LOGO DO JOGO OU DATABASE */}
+                <div className="w-12 h-12 bg-gray-950 border-2 border-gray-800 rounded-xl flex items-center justify-center shrink-0 shadow-inner group-hover:border-[#00E5FF] transition-colors p-1.5 relative overflow-hidden">
+                    {logoUrl ? (
+                        <img src={logoUrl} alt="Logo" className="w-full h-full object-contain rendering-pixelated drop-shadow-md group-hover:scale-110 transition-transform" />
+                    ) : (
+                        <Database size={24} className="text-[#00E5FF]" />
+                    )}
                 </div>
+
                 <div className="flex flex-col justify-center h-12">
                     <p className="font-black text-white text-lg uppercase tracking-wide truncate">{s.label ?? "Organização"}</p>
                     <div className="flex flex-wrap gap-2 mt-1">
@@ -109,7 +141,8 @@ export default function OrganizerList({ onSelect, onCreateNew }: Props) {
                 </button>
             </div>
             </div>
-        ))}
+          );
+        })}
       </div>
 
       <ConfirmModal
