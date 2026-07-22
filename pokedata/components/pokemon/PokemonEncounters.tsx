@@ -252,6 +252,25 @@ const fetchEncounters = async () => {
             noApiData: NO_ENCOUNTER_DATA_GROUPS.has(game.version_group),
           };
         });
+        Object.keys(manualGrouped).forEach((gameIdStr) => {
+          const gameId = Number(gameIdStr);
+          const game = dbGames.find((g) => g.id === gameId);
+          if (!game) return;
+          if (grouped[game.api_name]) return; // já existe via Passo A ou B, não sobrescreve
+
+          grouped[game.api_name] = {
+            title: game.title,
+            console: game.console,
+            isDlc: isDlcOnlyForGroup(game.version_group),
+            isWild: false,
+            id: game.id,
+            places: [],
+            tradeOnly: false,
+            tradeFrom: [],
+            noApiData: false, // temos dado manual, então NÃO é "não mapeado"
+          };
+        });
+
 
         // C. Detecta exclusividade de versão (troca) entre jogos do mesmo version_group
         const groupsSeen = new Set<string>();
