@@ -14,27 +14,11 @@ interface PokemonEvolutionsProps {
 
 const ITEM_SPRITE_URL_BASE = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/";
 
-// Casos conhecidos onde a evolução só vale pra UMA forma regional específica,
-// mas a PokéAPI modela a cadeia por espécie (não por forma), então não dá pra
-// saber isso automaticamente — lista mantida manualmente.
-// formato: nome-da-espécie-filha (PokeAPI) -> trecho esperado em form_name da forma-mãe exigida
-const FORM_LOCKED_EVOLUTIONS: Record<string, string> = {
-  sirfetchd: "galar",
-  runerigus: "galar",
-  perrserker: "galar",
-  obstagoon: "galar",
-  cursola: "galar",
-  overqwil: "hisui",
-  sneasler: "hisui",
-  kleavor: "hisui",
-  wyrdeer: "hisui",
-};
-
 interface MethodInfo {
   trigger: string;
   text: string;
   itemApiName?: string;
-  alternatives?: MethodInfo[]; // métodos extras (ex: pedra a partir da Gen 8, além do método clássico)
+  alternatives?: MethodInfo[];
 }
 
 function describeEvolutionDetail(detail: any): MethodInfo | null {
@@ -129,6 +113,30 @@ export default function PokemonEvolutions({ speciesUrl, activePokemon, accentCol
           .or(`id.in.(${speciesIds.join(",")}),base_species_id.in.(${speciesIds.join(",")})`);
 
         if (dbPokes) {
+          // Busca overrides cadastrados no banco pra qualquer edge dentro desta cadeia
+          const dbPokeIds = dbPokes.map((p: any) => p.id);
+          const { data: overrides } = await supabase
+            .from("evolution_overrides")
+            .select("*")
+            .in("from_pokemon_id", dbPokeIds)
+            .in("to_species_id", speciesIds);
+
+          const blockedSet = new Set<string>();
+          const textOverrideMap = new Map<string, MethodInfo>();
+          overrides?.forEach((o: any) => {
+            const key = `${o.from_pokemon_id}-${o.to_species_id}`;
+            if (o.is_blocked) {
+              blockedSet.add(key);
+            } else if (o.primary_text) {
+              textOverrideMap.set(key, {
+                trigger: o.primary_trigger || "special",
+                text: o.primary_text,
+                itemApiName: o.primary_item_api_name || undefined,
+                alternatives: (o.alternative_texts || []).map((t: string) => ({ trigger: "special", text: t })),
+              });
+            }
+          });
+
           const validForms = dbPokes.filter((p: any) => {
             if (p.is_default) return true;
             const invalidCosmetics = /cap|cosplay|starter|totem|star|belle|phd|libre|spiky|partner|resolute|pirouette/i;
@@ -152,28 +160,37 @@ export default function PokemonEvolutions({ speciesUrl, activePokemon, accentCol
 
               stages[stageInfo.level].push({
                 ...poke,
+                baseId,
                 evoMethodDetails: pokeMethod,
               });
             }
           });
 
-          // Decide, forma a forma, se ELA especificamente evolui adiante — resolve
-          // o caso Farfetch'd (só a forma de Galar segue), usando a lista curada.
           const stageLevels = Object.keys(stages).map(Number).sort((a, b) => a - b);
+
           stageLevels.forEach((level) => {
             const nextLevelForms = stages[level + 1] || [];
             if (nextLevelForms.length === 0) return;
 
-            const lockedChildren = nextLevelForms.filter((child) => FORM_LOCKED_EVOLUTIONS[child.name]);
-
             stages[level].forEach((poke) => {
-              if (lockedChildren.length > 0) {
-                poke.evolvesFurther = lockedChildren.some((child) =>
-                  poke.form_name?.includes(FORM_LOCKED_EVOLUTIONS[child.name])
-                );
-              } else {
-                poke.evolvesFurther = true; // comportamento padrão (mantém casos simples inalterados)
-              }
+              // pra cada forma-pai, decide se ELA evolui adiante e com qual texto,
+              // consultando o banco primeiro; sem registro, usa o que a API já deu.
+              let evolvesFurther = false;
+
+              nextLevelForms.forEach((child) => {
+                const edgeKey = `${poke.id}-${child.baseId}`;
+
+                if (blockedSet.has(edgeKey)) return; // banco diz explicitamente que não evolui
+
+                const override = textOverrideMap.get(edgeKey);
+                if (override && child.is_default) {
+                  child.evoMethodDetails = override; // banco sobrescreve o texto vindo da API
+                }
+
+                evolvesFurther = true;
+              });
+
+              poke.evolvesFurther = evolvesFurther;
             });
           });
 
@@ -244,7 +261,7 @@ export default function PokemonEvolutions({ speciesUrl, activePokemon, accentCol
             const showArrow = poke.evolvesFurther && stageIndex < evoStages.length - 1;
 
             return (
-              <div key={poke.name} className="flex flex-row md:flex-row items-center gap-2">
+              <div key={poke.name} className="flex flex-row items-center gap-2">
                 <div className="flex flex-col items-center gap-2">
 
                   <div className="min-h-[3rem] w-full flex flex-col items-center justify-center mb-1">
