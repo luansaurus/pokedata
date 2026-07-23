@@ -290,7 +290,7 @@ export default function PokeDataPage() {
                     <img src={spriteUrl} alt={p.name} className="w-16 h-16 object-contain rendering-pixelated group-hover:scale-110 transition-transform" loading="lazy" />
                   </div>
                   
-                  <span className="font-black uppercase tracking-wider text-xs text-center truncate w-full text-white">{p.name.replace("-", " ")}</span>
+                  <span className="font-black uppercase tracking-wider text-xs text-center w-full text-white">{p.name.replace("-", " ")}</span>
                 </Link>
               );
             })}

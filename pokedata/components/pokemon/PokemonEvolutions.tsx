@@ -23,6 +23,24 @@ interface MethodInfo {
   alternatives?: MethodInfo[];
 }
 
+// Assinatura "essencial" da condição, ignorando qual palavra específica a API usa
+// pra vínculo (amizade/afeto/beleza) — evita mostrar duas vezes a mesma exigência
+// só porque a API registrou como min_happiness numa geração e min_affection noutra.
+function conditionSignature(detail: any): string {
+  const keys: string[] = [];
+  if (detail.min_level) keys.push(`level:${detail.min_level}`);
+  if (detail.min_happiness || detail.min_affection || detail.min_beauty) keys.push("bond-high");
+  if (detail.known_move) keys.push(`move:${detail.known_move.name}`);
+  if (detail.known_move_type) keys.push(`movetype:${detail.known_move_type.name}`);
+  if (detail.location) keys.push(`loc:${detail.location.name}`);
+  if (detail.held_item) keys.push(`held:${detail.held_item.name}`);
+  if (detail.item) keys.push(`item:${detail.item.name}`);
+  if (detail.time_of_day) keys.push(`time:${detail.time_of_day}`);
+  if (detail.trigger?.name) keys.push(`trig:${detail.trigger.name}`);
+  if (detail.gender) keys.push(`gender:${detail.gender}`);
+  return keys.sort().join("|");
+}
+
 function describeEvolutionDetail(detail: any): MethodInfo | null {
   const trigger = detail.trigger?.name;
 
@@ -75,9 +93,18 @@ function describeEvolutionDetail(detail: any): MethodInfo | null {
   return null;
 }
 
+function extractRegion(formName: string | null): string | null {
+  if (!formName) return null;
+  if (/alola/i.test(formName)) return "alola";
+  if (/galar/i.test(formName)) return "galar";
+  if (/hisui/i.test(formName)) return "hisui";
+  if (/paldea/i.test(formName)) return "paldea";
+  return null;
+}
+
 function fanAngle(index: number, total: number): number {
   if (total <= 1) return 0;
-  const spread = Math.min(15 * (total - 1), 45); // abre no máximo 45° no total, mesmo com muitos filhos (ex: Eevee)
+  const spread = Math.min(15 * (total - 1), 45);
   const step = spread / (total - 1);
   return -spread / 2 + step * index;
 }
@@ -97,24 +124,26 @@ export default function PokemonEvolutions({ speciesUrl, activePokemon, accentCol
         const resChain = await fetch(speciesData.evolution_chain.url);
         const chainData = await resChain.json();
 
-        // agora guardamos o parentSpeciesId real de cada espécie, não só o nível —
-        // isso é o que permite montar uma árvore de verdade em vez de "colunas por profundidade"
-        const speciesMap = new Map<number, { name: string; level: number; method: MethodInfo | null; parentSpeciesId: number | null }>();
+        // guardamos a lista de condições BRUTAS (dedup por assinatura), não mais um único
+        // "método principal + alternativas" pré-mesclado — a divisão por variante acontece depois
+        const speciesMap = new Map<number, { name: string; parentSpeciesId: number | null; rawDetails: any[] }>();
 
-        const extractEvolutions = (node: any, level = 1, parentDetails: any[] | null = null, parentSpeciesId: number | null = null) => {
+        const extractEvolutions = (node: any, parentDetails: any[] | null = null, parentSpeciesId: number | null = null) => {
           const id = parseInt(node.species.url.split("/").filter(Boolean).pop());
 
-          let methodObj: MethodInfo | null = null;
-          if (parentDetails && parentDetails.length > 0) {
-            const described = parentDetails.map(describeEvolutionDetail).filter(Boolean) as MethodInfo[];
-            if (described.length > 0) {
-              methodObj = { ...described[0], alternatives: described.slice(1) };
+          const seenSignatures = new Set<string>();
+          const uniqueDetails: any[] = [];
+          (parentDetails || []).forEach((d: any) => {
+            const sig = conditionSignature(d);
+            if (!seenSignatures.has(sig)) {
+              seenSignatures.add(sig);
+              uniqueDetails.push(d);
             }
-          }
+          });
 
-          speciesMap.set(id, { name: node.species.name, level, method: methodObj, parentSpeciesId });
+          speciesMap.set(id, { name: node.species.name, parentSpeciesId, rawDetails: uniqueDetails });
           if (node.evolves_to && node.evolves_to.length > 0) {
-            node.evolves_to.forEach((next: any) => extractEvolutions(next, level + 1, next.evolution_details, id));
+            node.evolves_to.forEach((next: any) => extractEvolutions(next, next.evolution_details, id));
           }
         };
         extractEvolutions(chainData.chain);
@@ -150,7 +179,6 @@ export default function PokemonEvolutions({ speciesUrl, activePokemon, accentCol
           }
         });
 
-        // Mega/Gmax saem da árvore e viram selos grudados no card do dono
         const altFormsByParent = new Map<number, any[]>();
         dbPokes.forEach((p: any) => {
           if (!p.is_default && p.form_name && /mega|gmax|gigantamax/i.test(p.form_name)) {
@@ -168,7 +196,6 @@ export default function PokemonEvolutions({ speciesUrl, activePokemon, accentCol
           return /alola|galar|hisui|paldea/i.test(p.form_name);
         });
 
-        // agrupa as variantes (padrão + regionais) por espécie
         const formsBySpecies = new Map<number, any[]>();
         validForms.forEach((p: any) => {
           const baseId = Number(p.base_species_id || p.id);
@@ -177,7 +204,6 @@ export default function PokemonEvolutions({ speciesUrl, activePokemon, accentCol
           formsBySpecies.get(baseId)!.push(enriched);
         });
 
-        // mapa: espécie-pai -> [espécies-filha] (relação REAL, não por nível)
         const childSpeciesMap = new Map<number, number[]>();
         speciesMap.forEach((info, id) => {
           if (info.parentSpeciesId != null) {
@@ -186,54 +212,60 @@ export default function PokemonEvolutions({ speciesUrl, activePokemon, accentCol
           }
         });
 
-        function extractRegion(formName: string | null): string | null {
-  if (!formName) return null;
-  if (/alola/i.test(formName)) return "alola";
-  if (/galar/i.test(formName)) return "galar";
-  if (/hisui/i.test(formName)) return "hisui";
-  if (/paldea/i.test(formName)) return "paldea";
-  return null;
-}
-
-// ...
-
-// resolve, pra cada variante (forma), a lista de filhos respeitando bloqueios/overrides
-// E casando a região do pai com a região do filho quando existir uma correspondente
-// (ex: Zigzagoon-Galar só evolui pra Linoone-Galar, não pro Linoone normal)
 const resolveChildrenFor = (poke: any) => {
   const childSpeciesIds = childSpeciesMap.get(poke.baseId) || [];
   const children: any[] = [];
   const parentRegion = extractRegion(poke.is_default ? null : poke.form_name);
 
+  // Se a ESPÉCIE do pai tem mais de uma variante (ex: Zigzagoon normal + Galar),
+  // cada variante deve seguir só pro filho da mesma "linhagem" regional.
+  // Se a espécie do pai é única (ex: Pikachu não tem forma regional própria),
+  // a ramificação é livre — todas as formas do filho são candidatas (Pikachu -> Raichu/Raichu-Alola).
+  const parentSpeciesFormsCount = (formsBySpecies.get(poke.baseId) || []).length;
+
   childSpeciesIds.forEach((childSpeciesId) => {
     const childForms = formsBySpecies.get(childSpeciesId) || [];
+    const childInfo = speciesMap.get(childSpeciesId);
+    const rawDetails = childInfo?.rawDetails || [];
+    const described = rawDetails.map((d) => ({ raw: d, method: describeEvolutionDetail(d) })).filter((x) => x.method) as { raw: any; method: MethodInfo }[];
 
     let candidateForms: any[];
-    if (parentRegion) {
+    if (parentSpeciesFormsCount > 1) {
       const regionMatches = childForms.filter((c) => extractRegion(c.is_default ? null : c.form_name) === parentRegion);
-      // se existir uma forma do filho na mesma região, usa só ela;
-      // senão (ex: Farfetch'd-Galar -> Sirfetchd, que não tem "forma galar" própria), cai pro filho padrão
       candidateForms = regionMatches.length > 0 ? regionMatches : childForms.filter((c) => c.is_default);
     } else {
-      candidateForms = childForms.filter((c) => c.is_default);
-      if (candidateForms.length === 0) candidateForms = childForms; // segurança, caso não haja filho padrão
+      candidateForms = childForms;
     }
 
     candidateForms.forEach((childPoke) => {
       const edgeKey = `${poke.id}-${childSpeciesId}`;
-      if (blockedSet.has(edgeKey)) return; // banco diz que essa forma específica não evolui
+      if (blockedSet.has(edgeKey)) return;
 
-      if (childPoke.is_default) {
-        const override = textOverrideMap.get(edgeKey);
-        const childInfo = speciesMap.get(childSpeciesId);
-        childPoke.evoMethodDetails = override || childInfo?.method || null;
+      const override = textOverrideMap.get(edgeKey);
+      if (override) {
+        childPoke.evoMethodDetails = override;
+      } else if (described.length > 0) {
+        if (candidateForms.length > 1 && described.length > 1) {
+          const childVariantRegion = extractRegion(childPoke.is_default ? null : childPoke.form_name);
+          const nightEntry = described.find((d) => d.raw.time_of_day === "night");
+          const nonNightEntries = described.filter((d) => d.raw.time_of_day !== "night");
+
+          if (childVariantRegion === "alola" && nightEntry) {
+            childPoke.evoMethodDetails = { ...nightEntry.method, alternatives: [] };
+          } else {
+            const primary = nonNightEntries[0] || described[0];
+            childPoke.evoMethodDetails = { ...primary.method, alternatives: nonNightEntries.slice(1).map((d) => d.method) };
+          }
+        } else {
+          childPoke.evoMethodDetails = { ...described[0].method, alternatives: described.slice(1).map((d) => d.method) };
+        }
       }
+
       children.push(childPoke);
     });
   });
   return children;
 };
-        
 
         formsBySpecies.forEach((list) => {
           list.forEach((poke) => {
@@ -260,7 +292,7 @@ const resolveChildrenFor = (poke: any) => {
 
   return (
     <div className={`flex flex-col items-center gap-8 py-6 animate-fade-in overflow-x-auto custom-scrollbar ${compactMode ? 'scale-90 origin-top' : ''}`}>
-        {roots.map((root) => (
+      {roots.map((root) => (
         <EvoNode
           key={root.name}
           poke={root}
@@ -277,18 +309,17 @@ const resolveChildrenFor = (poke: any) => {
 function EvoNode({ poke, depth, activePokemon, accentColor, onChangePokemon }: any) {
   const isActive = poke.name === activePokemon;
 
-  let variantLabel = "Forma Alternativa";
-  let variantIcon = null;
+  let regionBadgeIcon = null;
+  let regionLabel = "";
 
   if (!poke.is_default && poke.form_name) {
-    if (/alola/i.test(poke.form_name)) { variantLabel = "Alolan Form"; variantIcon = "https://archives.bulbagarden.net/media/upload/0/04/Black_clover_HOME.png"; }
-    else if (/galar/i.test(poke.form_name)) { variantLabel = "Galarian Form"; variantIcon = "https://archives.bulbagarden.net/media/upload/6/6e/Galar_symbol_HOME.png"; }
-    else if (/hisui/i.test(poke.form_name)) { variantLabel = "Hisuian Form"; variantIcon = "https://archives.bulbagarden.net/media/upload/6/6e/Arceus_mark_HOME.png"; }
-    else if (/paldea/i.test(poke.form_name)) { variantLabel = "Paldean Form"; variantIcon = "https://archives.bulbagarden.net/media/upload/f/fe/Paldea_icon_HOME.png"; }
+    if (/alola/i.test(poke.form_name)) { regionLabel = "Alolan Form"; regionBadgeIcon = "https://archives.bulbagarden.net/media/upload/0/04/Black_clover_HOME.png"; }
+    else if (/galar/i.test(poke.form_name)) { regionLabel = "Galarian Form"; regionBadgeIcon = "https://archives.bulbagarden.net/media/upload/6/6e/Galar_symbol_HOME.png"; }
+    else if (/hisui/i.test(poke.form_name)) { regionLabel = "Hisuian Form"; regionBadgeIcon = "https://archives.bulbagarden.net/media/upload/6/6e/Arceus_mark_HOME.png"; }
+    else if (/paldea/i.test(poke.form_name)) { regionLabel = "Paldean Form"; regionBadgeIcon = "https://archives.bulbagarden.net/media/upload/f/fe/Paldea_icon_HOME.png"; }
   }
 
   const hasMethod = poke.evoMethodDetails;
-  const isRoot = depth === 0;
   const children = poke.children || [];
 
   return (
@@ -316,11 +347,6 @@ function EvoNode({ poke, depth, activePokemon, accentColor, onChangePokemon }: a
                 </span>
               )}
             </>
-          ) : !isRoot && !poke.is_default ? (
-            <span className="text-[8px] font-black uppercase text-gray-300 bg-gray-900 px-2 py-1.5 rounded-lg border-2 border-gray-800 shadow-inner w-[130px] min-h-[40px] flex justify-center items-center gap-2 leading-[1.1]">
-              {variantIcon && <img src={variantIcon} alt={variantLabel} className="w-5 h-5 object-contain rendering-pixelated drop-shadow-md" />}
-              <span className="break-words text-left">{variantLabel}</span>
-            </span>
           ) : (
             <div className="h-10 w-full invisible" aria-hidden="true" />
           )}
@@ -333,15 +359,24 @@ function EvoNode({ poke, depth, activePokemon, accentColor, onChangePokemon }: a
           }`}
           style={isActive ? { borderColor: accentColor } : {}}
         >
+          {/* Bolinha de região no canto — indicador discreto, não ocupa mais espaço vertical */}
+          {regionBadgeIcon && (
+            <div
+              title={regionLabel}
+              className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-gray-950 border-2 border-white shadow-md flex items-center justify-center overflow-hidden"
+            >
+              <img src={regionBadgeIcon} alt={regionLabel} className="w-4 h-4 object-contain" />
+            </div>
+          )}
+
           <div className={`w-16 h-16 rounded-full flex items-center justify-center border-2 border-gray-950 shadow-inner transition-colors ${isActive ? "bg-gray-900" : "bg-gray-300 group-hover:bg-gray-200"}`}>
             <img src={poke.sprite_default} alt={poke.name} className="w-14 h-14 object-contain drop-shadow-md group-hover:scale-110 transition-transform rendering-pixelated" loading="lazy" />
           </div>
-          <span className={`text-[10px] font-black uppercase tracking-wider truncate w-full text-center px-1 py-0.5 rounded leading-tight ${isActive ? "text-white" : "text-gray-950"}`}>
-            {poke.name.replace("-", " ")}
+          <span className={`text-[9px] font-black uppercase tracking-wider w-full text-center px-1 py-0.5 rounded leading-[1.1] line-clamp-2 break-words ${isActive ? "text-white" : "text-gray-950"}`}>
+            {poke.name.replace(/-/g, " ")}
           </span>
         </button>
 
-        {/* Selos de Mega/Gmax, com iconezinho da mecânica no canto */}
         {poke.altForms.length > 0 && (
           <div className="flex gap-1.5 -mt-1">
             {poke.altForms.map((alt: any) => {
