@@ -12,7 +12,9 @@ import {
   Archive, 
   Settings, 
   LogOut, 
-  User 
+  User, 
+  Gamepad2,
+  BookSearch
 } from "lucide-react";
 
 interface HeaderProps {
@@ -32,9 +34,9 @@ export default function Header({ onNavigate }: HeaderProps) {
 
   // Tudo padronizado no Lucide-React com strokeWidth 2.5 para manter o peso Neo-Brutalista
   const navLinks = [
-    { name: "Painel", path: "/dashboard", icon: <Trophy size={22} strokeWidth={2.5} className="text-poke-yellow" /> },
+    { name: "Painel", path: "/dashboard", icon: <BookSearch size={22} strokeWidth={2.5} className="text-poke-yellow" /> },
     { name: "Pokédex", path: "/pokedata", icon: <BookText size={22} strokeWidth={2.5} className="text-poke-red" />},
-    { name: "Times", path: "/team-builder", icon: <Swords size={22} strokeWidth={2.5} className="text-poke-blue" /> },
+    { name: "Times", path: "/team-builder", icon: <Gamepad2 size={22} strokeWidth={2.5} className="text-poke-blue" /> },
     { name: "Caixas", path: "/home-organizer", icon: <Archive size={22} strokeWidth={2.5} className="text-emerald-400" /> },
     { name: "Bolsa", path: "/geral", icon: <Backpack size={22} strokeWidth={2.5} className="text-orange-400" /> }
   ];
