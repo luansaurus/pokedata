@@ -59,7 +59,7 @@ export default function OrganizerList({ onSelect, onCreateNew }: Props) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-20">
         <Loader2 size={40} className="animate-spin text-[#00E5FF]" />
-        <span className="font-black uppercase tracking-widest text-gray-500 text-xs">Carregando organizações...</span>
+        <span className="font-black uppercase tracking-widest text-gray-500 text-xs">Carregando caixas...</span>
       </div>
     );
   }
@@ -71,7 +71,7 @@ export default function OrganizerList({ onSelect, onCreateNew }: Props) {
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-gray-800 border-4 border-gray-950 p-6 rounded-3xl shadow-neo">
         <div>
             <h1 className="text-2xl font-black uppercase text-white tracking-widest flex items-center gap-3">
-                <Database className="text-[#00E5FF]" size={28} /> Minhas Organizações
+                <Database className="text-[#00E5FF]" size={28} /> Minhas Caixas
             </h1>
             <p className="text-gray-400 font-bold text-xs uppercase tracking-widest mt-1">Gerencie suas caixas e progressos.</p>
         </div>
@@ -88,7 +88,7 @@ export default function OrganizerList({ onSelect, onCreateNew }: Props) {
       {settings.length === 0 && (
         <div className="text-center py-20 bg-gray-800 border-4 border-dashed border-gray-700 rounded-3xl shadow-neo flex flex-col items-center justify-center gap-4">
             <Database size={48} className="text-gray-600 opacity-50" />
-            <h2 className="text-lg font-black uppercase tracking-widest text-gray-500">Nenhuma organização criada.</h2>
+            <h2 className="text-lg font-black uppercase tracking-widest text-gray-500">Nenhuma caixa de organização criada.</h2>
         </div>
       )}
 
@@ -117,7 +117,7 @@ export default function OrganizerList({ onSelect, onCreateNew }: Props) {
                 </div>
 
                 <div className="flex flex-col justify-center h-12">
-                    <p className="font-black text-white text-lg uppercase tracking-wide truncate">{s.label ?? "Organização"}</p>
+                    <p className="font-black text-white text-lg uppercase tracking-wide truncate">{s.label ?? "Caixa de organização"}</p>
                     <div className="flex flex-wrap gap-2 mt-1">
                         <span className="text-[9px] font-black uppercase tracking-widest bg-gray-950 text-emerald-400 px-2 py-0.5 rounded border border-gray-800">
                             {s.organization_type === "national" ? "Pokédex Nacional" : "Por Jogo"}
@@ -134,7 +134,7 @@ export default function OrganizerList({ onSelect, onCreateNew }: Props) {
                     <ChevronRight size={20} strokeWidth={3} />
                 </button>
                 <button
-                onClick={() => setPendingDelete({ id: s.id, label: s.label ?? "Organização" })}
+                onClick={() => setPendingDelete({ id: s.id, label: s.label ?? "Caixa de Organização" })}
                 className="p-3 bg-red-600 border-2 border-gray-950 rounded-xl text-white hover:bg-red-500 shadow-neo active:translate-y-1 active:shadow-none transition-all"
                 >
                     <Trash2 size={20} />
@@ -147,7 +147,7 @@ export default function OrganizerList({ onSelect, onCreateNew }: Props) {
 
       <ConfirmModal
         open={!!pendingDelete}
-        message={`Excluir a organização "${pendingDelete?.label}"? Isso apaga todas as boxes e o progresso associado a ela.`}
+        message={`Excluir a caixa de organização "${pendingDelete?.label}"? Isso apaga todas as boxes e o progresso associado a ela.`}
         confirmLabel={deleting ? "Excluindo..." : "Excluir"}
         onCancel={() => setPendingDelete(null)}
         onConfirm={confirmDelete}

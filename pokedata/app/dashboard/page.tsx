@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
-import { Loader2, Zap, Shield, Heart, Search } from "lucide-react";
+import { Loader2, Zap, Shield, Heart, Search, Dices, ArrowRight, Sparkles } from "lucide-react";
 import Header from "../../components/Header";
 import Link from "next/link";
 
@@ -11,10 +11,41 @@ export default function DashboardPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [teamsCount, setTeamsCount] = useState(0);
-  const [caughtCount, setCaughtCount] = useState(0); // <--- NOVO ESTADO
+  const [caughtCount, setCaughtCount] = useState(0);
   const [favoriteName, setFavoriteName] = useState("Nenhum");
   const [themeColor, setThemeColor] = useState("#3B82F6");
   const [searchQuery, setSearchQuery] = useState("");
+
+  // Estados para o Pokémon Aleatório
+  const [randomForms, setRandomForms] = useState<any[]>([]);
+  const [activeFormIndex, setActiveFormIndex] = useState(0);
+  const [isShiny, setIsShiny] = useState(false);
+  const [loadingRandom, setLoadingRandom] = useState(false);
+
+  // Função para buscar a espécie aleatória e TODAS as suas formas
+  const fetchRandomPokemon = async () => {
+    setLoadingRandom(true);
+    setIsShiny(false);
+    setActiveFormIndex(0);
+    
+    // Sorteia um ID de espécie base (1 a 1025)
+    const randomId = Math.floor(Math.random() * 1025) + 1;
+    
+    const { data, error } = await supabase
+      .from("pokemon")
+      .select("id, name, sprite_default, sprite_shiny, form_name, is_default, genus, pokedex_text, pokemon_type(type(name, color))")
+      .or(`id.eq.${randomId},base_species_id.eq.${randomId}`);
+
+    if (data && !error) {
+      // Garante que a forma padrão seja sempre o índice 0
+      const sortedData = data.sort((a, b) => {
+        if (a.is_default === b.is_default) return 0;
+        return a.is_default ? -1 : 1;
+      });
+      setRandomForms(sortedData);
+    }
+    setLoadingRandom(false);
+  };
 
   useEffect(() => {
     const fetchDashboardStats = async () => {
@@ -54,8 +85,13 @@ export default function DashboardPage() {
           if (types.length > 0) setThemeColor(types[0].type.color);
         }
       }
+      
+      // 4. Inicia com uma espécie aleatória
+      await fetchRandomPokemon();
+      
       setLoading(false);
     };
+    
     fetchDashboardStats();
   }, [router]);
 
@@ -72,68 +108,178 @@ export default function DashboardPage() {
     );
   }
 
+  const activePoke = randomForms[activeFormIndex];
+
   return (
-    <div className="min-h-screen bg-poke-darker font-sans">
+    <div className="min-h-screen bg-poke-darker font-sans pb-20">
       <Header />
 
-      <main className="max-w-5xl mx-auto px-4 py-6 pokedex-paper rounded-3xl border-4 border-gray-950 shadow-neo mb-20">
-          <div className="mb-12 bg-gray-800 p-6 rounded-2xl border-2 border-gray-700 shadow-neo">
+      <main className="max-w-5xl mx-auto px-4 py-6 pokedex-paper rounded-3xl border-4 border-gray-950 shadow-neo">
+        
+        {/* BARRA DE PESQUISA */}
+        <div className="mb-8 bg-gray-800 p-6 rounded-2xl border-4 border-gray-950 shadow-neo">
           <h2 className="text-lg font-black text-white mb-4 uppercase tracking-widest flex items-center gap-2">
             <Search className="text-poke-yellow" /> Pesquisa de Espécie
           </h2>
-          <form onSubmit={handleSearch} className="relative flex gap-2">
+          <form onSubmit={handleSearch} className="relative flex gap-3">
             <input 
               type="text"
-              placeholder="Digite o nome ou número..."
-              className="w-full px-6 py-4 bg-gray-950 border-2 border-gray-700 rounded-xl text-white outline-none focus:border-poke-blue transition-all"
+              placeholder="DIGITE O NOME OU NÚMERO..."
+              className="w-full px-6 py-4 bg-gray-950 border-4 border-gray-950 rounded-xl text-white outline-none focus:border-[#00E5FF] transition-all font-black uppercase tracking-widest shadow-inner"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
             <button 
               type="submit"
-              className="px-8 bg-poke-red hover:bg-red-600 text-white font-black uppercase tracking-wider rounded-xl transition-transform active:scale-95 shadow-neo"
+              className="px-8 bg-poke-red hover:bg-red-600 text-white font-black uppercase tracking-wider rounded-xl transition-transform active:translate-y-1 active:shadow-none shadow-neo border-4 border-gray-950"
             >
               Buscar
             </button>
           </form>
         </div>
 
-        {/* Cards de Estatística */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          
-          <Link href="/team-builder" className="bg-gray-800 border-4 border-gray-950 rounded-2xl p-5 shadow-neo hover:-translate-y-1 transition-all cursor-pointer hover:border-[#00E5FF]"> 
-            <div className="flex items-center gap-2 mb-3">
-              <Zap size={18} style={{ color: themeColor }} />
-              <h3 className="font-black text-[10px] uppercase tracking-widest text-gray-400">Suas Equipes</h3>
+        {/* CARDS DE ESTATÍSTICA */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          <Link href="/team-builder" className="bg-gray-800 border-4 border-gray-950 rounded-3xl p-6 shadow-neo hover:-translate-y-1 transition-all cursor-pointer hover:border-[#00E5FF] group"> 
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 bg-gray-950 rounded-lg shadow-inner group-hover:bg-gray-900 transition-colors">
+                <Zap size={24} style={{ color: themeColor }} />
+              </div>
+              <h3 className="font-black text-[11px] uppercase tracking-widest text-gray-400">Suas Equipes</h3>
             </div>
-            <p className="text-4xl font-pixel text-white mb-1">{teamsCount}</p>
-            <p className="text-[10px] text-gray-500 font-bold">Equipes táticas.</p>
+            <p className="text-5xl font-pixel text-white mb-2">{teamsCount}</p>
+            <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest">Equipes táticas prontas.</p>
           </Link>
 
-          <Link href="/home-organizer" className="bg-gray-800 border-4 border-gray-950 rounded-2xl p-5 shadow-neo hover:-translate-y-1 transition-all cursor-pointer hover:border-[#00E5FF]">
-            <div className="flex items-center gap-2 mb-3">
-              <Shield size={18} style={{ color: themeColor }} />
-              <h3 className="font-black text-[10px] uppercase tracking-widest text-gray-400">Pokédex Nacional</h3>
+          <Link href="/home-organizer" className="bg-gray-800 border-4 border-gray-950 rounded-3xl p-6 shadow-neo hover:-translate-y-1 transition-all cursor-pointer hover:border-[#00E5FF] group">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 bg-gray-950 rounded-lg shadow-inner group-hover:bg-gray-900 transition-colors">
+                <Shield size={24} style={{ color: themeColor }} />
+              </div>
+              <h3 className="font-black text-[11px] uppercase tracking-widest text-gray-400">Pokédex Nacional</h3>
             </div>
-            {/* VARIÁVEL APLICADA AQUI */}
-            <p className="text-4xl font-pixel text-white mb-1">{caughtCount}</p>
-            <p className="text-[10px] text-gray-500 font-bold">Pokémon capturados.</p>
-            <br/>
-            
-            <p className="text-[10px] text-gray-500 font-bold">São considerados para esta contagem apenas os Pokémon registrados na box "Pokédex Nacional".</p>
+            <p className="text-5xl font-pixel text-white mb-2">{caughtCount}</p>
+            <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest leading-tight">
+              Pokémon capturados.<br/>
+              <span className="text-[8px] text-gray-600">(Na caixa de organização "Nacional")</span>
+            </p>
           </Link>
 
-          <Link href="/profile" className="bg-gray-800 border-4 border-gray-950 rounded-2xl p-5 shadow-neo hover:-translate-y-1 transition-all cursor-pointer hover:border-[#00E5FF]">
-            <div className="flex items-center gap-2 mb-3">
-              <Heart size={18} style={{ color: themeColor }} />
-              <h3 className="font-black text-[10px] uppercase tracking-widest text-gray-400">Parceiro</h3>
+          <Link href="/profile" className="bg-gray-800 border-4 border-gray-950 rounded-3xl p-6 shadow-neo hover:-translate-y-1 transition-all cursor-pointer hover:border-[#00E5FF] group">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 bg-gray-950 rounded-lg shadow-inner group-hover:bg-gray-900 transition-colors">
+                <Heart size={24} style={{ color: themeColor }} />
+              </div>
+              <h3 className="font-black text-[11px] uppercase tracking-widest text-gray-400">Parceiro</h3>
             </div>
-            <p className="text-xl font-black capitalize text-white mb-1 truncate">{favoriteName}</p>
-            <p className="text-[10px] text-gray-500 font-bold">O guia do seu time.</p>
+            <p className="text-2xl font-black uppercase tracking-widest text-white mb-2 truncate" title={favoriteName}>{favoriteName}</p>
+            <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest">O guia do seu time.</p>
           </Link>
-          
         </div>
-    </main>
+
+        {/* POKÉMON ALEATÓRIO NEO-BRUTALISTA */}
+        {activePoke && (
+          <div className="bg-gray-800 border-4 border-gray-950 rounded-3xl p-6 shadow-neo flex flex-col md:flex-row items-center gap-8 justify-between animate-fade-in relative overflow-hidden">
+            
+            <div className="absolute -right-10 -bottom-10 opacity-5 pointer-events-none rotate-12">
+               <Dices size={200} />
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 relative z-10 w-full md:w-auto">
+              
+              {/* Box da Imagem + Toggle Shiny */}
+              <div className="w-32 h-32 bg-gray-950 border-4 border-gray-900 rounded-2xl flex items-center justify-center shadow-inner shrink-0 relative group">
+                <button 
+                  onClick={() => setIsShiny(!isShiny)}
+                  title="Alternar Versão Shiny"
+                  className={`absolute top-2 right-2 p-1.5 rounded-lg border-2 transition-all active:translate-y-0.5 z-20 ${isShiny ? "bg-yellow-400 border-yellow-600 text-gray-950 shadow-neo" : "bg-gray-900 border-gray-700 text-yellow-500 hover:border-yellow-400"}`}
+                >
+                  <Sparkles size={16} fill={isShiny ? "currentColor" : "none"} />
+                </button>
+                
+                {loadingRandom ? (
+                  <Loader2 size={32} className="text-[#00E5FF] animate-spin" />
+                ) : (
+                  <img 
+                    src={isShiny ? activePoke.sprite_shiny : activePoke.sprite_default} 
+                    alt={activePoke.name} 
+                    className="w-24 h-24 object-contain rendering-pixelated drop-shadow-xl group-hover:scale-110 transition-transform" 
+                  />
+                )}
+              </div>
+              
+              {/* Informações do Pokémon */}
+              <div className="flex flex-col text-center sm:text-left w-full sm:w-auto">
+                <p className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1 flex items-center justify-center sm:justify-start gap-1.5">
+                  <Dices size={14} className="text-[#00E5FF]" /> Descoberta: {activePoke.genus || "Pokémon"}
+                </p>
+                
+                {loadingRandom ? (
+                  <div className="h-8 w-48 bg-gray-900 rounded-lg animate-pulse mb-2 mx-auto sm:mx-0"></div>
+                ) : (
+                  <h3 className="text-2xl font-black uppercase tracking-widest text-white mb-2">
+                    {activePoke.name.replace(/-/g, " ")}
+                  </h3>
+                )}
+                
+                {/* Tipos */}
+                <div className="flex gap-2 justify-center sm:justify-start mb-3">
+                  {!loadingRandom && activePoke.pokemon_type?.map((t: any) => (
+                    <span 
+                      key={t.type.name} 
+                      className="text-[9px] font-black uppercase tracking-widest px-2 py-1 rounded border-2 border-gray-950 shadow-sm text-gray-950"
+                      style={{ backgroundColor: t.type.color }}
+                    >
+                      {t.type.name}
+                    </span>
+                  ))}
+                </div>
+
+                {/* Seleção de Formas */}
+                {!loadingRandom && randomForms.length > 1 && (
+                  <div className="flex flex-wrap gap-2 justify-center sm:justify-start mb-3">
+                    {randomForms.map((form, idx) => (
+                      <button 
+                        key={form.id} 
+                        onClick={() => setActiveFormIndex(idx)}
+                        className={`text-[9px] font-black uppercase tracking-widest px-2 py-1 rounded-lg border-2 transition-colors ${idx === activeFormIndex ? "bg-[#00E5FF] border-gray-950 text-gray-950 shadow-neo" : "bg-gray-900 border-gray-800 text-gray-400 hover:text-white"}`}
+                      >
+                        {form.is_default ? "Padrão" : form.form_name?.replace(/-/g, " ") || "Alternativa"}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Descrição Pokedex */}
+                {!loadingRandom && (
+                  <p className="text-[11px] text-gray-400 font-bold italic line-clamp-3 sm:line-clamp-2 max-w-sm leading-relaxed border-l-2 border-gray-700 pl-3">
+                    "{activePoke.pokedex_text || "Nenhuma descrição da Pokédex encontrada para esta espécie."}"
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Ações */}
+            <div className="flex flex-col sm:flex-row md:flex-col lg:flex-row gap-3 w-full md:w-auto relative z-10">
+              <button 
+                onClick={fetchRandomPokemon}
+                disabled={loadingRandom}
+                className="px-6 py-3.5 bg-gray-900 border-4 border-gray-950 text-white font-black uppercase tracking-widest text-xs rounded-2xl hover:bg-gray-700 transition-all shadow-neo active:translate-y-1 active:shadow-none flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Dices size={16} /> Sortear Outro
+              </button>
+              
+              <Link 
+                href={`/pokedata/${activePoke.name}`}
+                className="px-6 py-3.5 bg-[#00E5FF] border-4 border-gray-950 text-gray-950 font-black uppercase tracking-widest text-xs rounded-2xl hover:bg-cyan-400 transition-all shadow-neo active:translate-y-1 active:shadow-none flex items-center justify-center gap-2"
+              >
+                Detalhes <ArrowRight size={16} />
+              </Link>
+            </div>
+          </div>
+        )}
+
+      </main>
     </div>
   );
 }

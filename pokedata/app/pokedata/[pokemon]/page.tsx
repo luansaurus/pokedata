@@ -52,10 +52,11 @@ export default function PokemonDetailPage({ params }: { params: Promise<{ pokemo
     window.history.replaceState(null, '', `?tab=${tab}${gameQuery}`);
   };
 
-  const changePokemonSilently = (newPokemonName: string) => {
-    window.history.pushState(null, '', `/pokedata/${newPokemonName}?tab=${activeTab}`);
-    setCurrentPokemon(newPokemonName);
-  };
+const changePokemonSilently = (newPokemonName: string) => {
+  window.history.pushState(null, '', `/pokedata/${newPokemonName}?tab=${activeTab}`);
+  setCurrentPokemon(newPokemonName);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
 
   useEffect(() => {
     const fetchPokemonDetails = async () => {

@@ -4,13 +4,17 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "../lib/supabase";
 import { useUser } from "../contexts/UserContext";
-import { FaUserCircle, FaSignOutAlt, FaTrophy, FaGamepad, FaBriefcase, FaDatabase, FaCogs } from "react-icons/fa";
+import { 
+  Backpack, 
+  BookText, 
+  Trophy, 
+  Swords, 
+  Archive, 
+  Settings, 
+  LogOut, 
+  User 
+} from "lucide-react";
 
-const ITEMS = {
-  pokedex: "https://archives.bulbagarden.net/media/upload/thumb/1/10/0479Rotom-Pok%C3%A9dex.png/250px-0479Rotom-Pok%C3%A9dex.png",
-};
-
-// Adicionamos a prop onNavigate para permitir a interceptação da navegação
 interface HeaderProps {
   onNavigate?: (pathOrAction: string) => void;
 }
@@ -26,16 +30,17 @@ export default function Header({ onNavigate }: HeaderProps) {
     ? pokemon.sprite_shiny 
     : pokemon?.sprite_default;
 
+  // Tudo padronizado no Lucide-React com strokeWidth 2.5 para manter o peso Neo-Brutalista
   const navLinks = [
-    { name: "Painel", path: "/dashboard", icon: <FaTrophy className="text-poke-yellow" /> },
-    { name: "Pokédex", path: "/pokedata", img: ITEMS.pokedex },
-    { name: "Times", path: "/team-builder", icon: <FaGamepad className="text-poke-blue" /> },
-    { name: "Organizador", path: "/home-organizer", icon: <FaBriefcase className="text-white" /> },
-    { name: "Geral", path: "/geral", icon: <FaDatabase className="text-purple-400" /> }
+    { name: "Painel", path: "/dashboard", icon: <Trophy size={22} strokeWidth={2.5} className="text-poke-yellow" /> },
+    { name: "Pokédex", path: "/pokedata", icon: <BookText size={22} strokeWidth={2.5} className="text-poke-red" />},
+    { name: "Times", path: "/team-builder", icon: <Swords size={22} strokeWidth={2.5} className="text-poke-blue" /> },
+    { name: "Caixas", path: "/home-organizer", icon: <Archive size={22} strokeWidth={2.5} className="text-emerald-400" /> },
+    { name: "Bolsa", path: "/geral", icon: <Backpack size={22} strokeWidth={2.5} className="text-orange-400" /> }
   ];
 
   if (profileAny?.is_admin) {
-    navLinks.push({ name: "Admin", path: "/admin", icon: <FaCogs className="text-orange-500" /> });
+    navLinks.push({ name: "Admin", path: "/admin", icon: <Settings size={22} strokeWidth={2.5} className="text-gray-400" /> });
   }
 
   const handleLogout = async (e: React.MouseEvent) => {
@@ -72,7 +77,7 @@ export default function Header({ onNavigate }: HeaderProps) {
             {spriteUrl ? (
                 <img src={spriteUrl} className="w-8 h-8 rendering-pixelated drop-shadow-md" alt="fav" />
             ) : (
-                <FaUserCircle className="text-gray-500 text-xl" />
+                <User size={20} strokeWidth={3} className="text-gray-500" />
             )}
           </Link>
           <div>
@@ -82,41 +87,44 @@ export default function Header({ onNavigate }: HeaderProps) {
             </p>
           </div>
         </div>
-        {/* BOTÃO DE SAIR - só aparece no mobile, no canto oposto ao avatar */}
-          <button
-            onClick={handleLogout}
-            className="md:hidden flex items-center justify-center w-10 h-10 bg-gray-800 border-2 border-gray-950 rounded-lg shadow-inner hover:border-red-500 active:scale-95 transition-all shrink-0"
-            title="Sair"
-          >
-            <FaSignOutAlt className="text-poke-red text-lg" />
-          </button>
+
+        {/* BOTÃO DE SAIR - MOBILE */}
+        <button
+          onClick={handleLogout}
+          className="md:hidden flex items-center justify-center w-10 h-10 bg-gray-800 border-2 border-gray-950 rounded-lg shadow-inner hover:border-red-500 active:scale-95 transition-all shrink-0"
+          title="Sair"
+        >
+          <LogOut size={20} strokeWidth={2.5} className="text-poke-red" />
+        </button>
 
         {/* NAVEGAÇÃO */}
-        <nav className="fixed md:static bottom-0 left-0 right-0 bg-gray-900 md:bg-transparent border-t-2 md:border-t-0 border-gray-800 p-2 flex justify-around md:justify-end md:gap-2 z-50">
+        <nav className="fixed md:static bottom-0 left-0 right-0 bg-gray-900 md:bg-transparent border-t-4 md:border-t-0 border-gray-950 p-2 md:p-0 flex justify-around md:justify-end md:gap-2 z-50">
           {navLinks.map((item) => (
             <Link 
               key={item.name} 
               href={item.path} 
               onClick={(e) => handleLinkClick(e, item.path)}
-              className={`flex flex-col md:flex-row items-center gap-1 md:gap-2 px-3 py-1.5 rounded-xl transition-all ${
-                pathname === item.path ? "bg-gray-800 border-2 border-gray-950 shadow-neo text-white" : "text-gray-400 hover:text-white hover:bg-gray-800/50"
+              className={`flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 px-3 py-2 md:py-1.5 rounded-xl transition-all min-w-[64px] md:min-w-0 ${
+                pathname === item.path 
+                  ? "bg-gray-800 border-2 border-gray-950 shadow-neo text-white translate-y-[-4px] md:translate-y-0" 
+                  : "text-gray-400 hover:text-white hover:bg-gray-800/50 border-2 border-transparent"
               }`}
             >
-              {item.img ? (
-                <img src={item.img} alt={item.name} className="w-6 h-6 md:w-5 md:h-5 rendering-pixelated" />
-              ) : (
-                <div className="text-base md:text-sm">{item.icon}</div>
-              )}
-              <span className="text-[8px] md:text-xs font-black uppercase tracking-wider">{item.name}</span>
+              <div className="flex items-center justify-center">
+                {item.icon}
+              </div>
+              <span className="text-[9px] md:text-xs font-black uppercase tracking-wider mt-0.5 md:mt-0">
+                {item.name}
+              </span>
             </Link>
           ))}
           
-          {/* BOTÃO DE SAIR */}
+          {/* BOTÃO DE SAIR - DESKTOP */}
           <button 
             onClick={handleLogout} 
-            className="hidden md:flex items-center px-3 py-1 ml-2 bg-poke-red text-white border-2 border-gray-950 shadow-neo text-[10px] font-black uppercase tracking-wider hover:bg-red-600 transition-all active:translate-y-0.5"
+            className="hidden md:flex items-center px-4 py-1.5 ml-2 bg-poke-red text-white border-2 border-gray-950 shadow-neo text-xs font-black uppercase tracking-wider hover:bg-red-600 transition-all active:translate-y-0.5 rounded-xl"
           >
-            <FaSignOutAlt className="mr-1" /> Sair
+            <LogOut size={16} strokeWidth={3} className="mr-2" /> Sair
           </button>
         </nav>
       </div>

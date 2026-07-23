@@ -267,6 +267,37 @@ const runItemsSync = async () => {
     addItemLog("Iniciando Sincronização de Itens...");
 
     const BATCH_SIZE = 50;
+    
+    // Configurações para a busca de sprites faltantes
+    const BASE_SPRITE_URL = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items";
+    const SPRITE_FOLDERS = [
+      "", // raiz
+      "/berries",
+      "/dreamworld",
+      "/gen3",
+      "/gen5",
+      "/gen8",
+      "/gen9",
+      "/underground"
+    ];
+
+    // Função que procura a imagem em todas as pastas simultaneamente
+    const findFallbackSprite = async (itemName: string) => {
+      try {
+        // Promise.any resolve assim que a primeira requisição tiver sucesso (res.ok === true)
+        const validUrl = await Promise.any(
+          SPRITE_FOLDERS.map(async (folder) => {
+            const testUrl = `${BASE_SPRITE_URL}${folder}/${itemName}.png`;
+            const res = await fetch(testUrl, { method: "HEAD" });
+            if (res.ok) return testUrl;
+            throw new Error("Not found");
+          })
+        );
+        return validUrl;
+      } catch (e) {
+        return null; // Nenhuma das pastas tinha o arquivo PNG
+      }
+    };
 
     try {
       const initialRes = await fetch("https://pokeapi.co/api/v2/item?limit=1");
@@ -284,16 +315,20 @@ const runItemsSync = async () => {
           const detail = await resDetail.json();
           
           const englishEffect = detail.effect_entries?.find((e: any) => e.language.name === "en");
-          
-          // Captura a categoria do item direto da API (ex: "standard-balls", "evolution", "held-items")
           const itemCategory = detail.category?.name || null;
+
+          // Validação e busca dinâmica da Sprite
+          let finalSprite = detail.sprites?.default;
+          if (!finalSprite) {
+            finalSprite = await findFallbackSprite(detail.name);
+          }
 
           itemsBatch.push({
             id: detail.id,
             name: detail.name,
-            sprite: detail.sprites.default,
+            sprite: finalSprite, // <--- Sprite verificada sendo salva aqui
             effect: englishEffect ? englishEffect.short_effect : null,
-            category: itemCategory // <--- ADICIONADO AQUI
+            category: itemCategory
           });
         }));
 
@@ -301,7 +336,7 @@ const runItemsSync = async () => {
         if (error) throw error;
         setItemProgress(Math.min(offset + BATCH_SIZE, totalItems));
       }
-      addItemLog("✅ Sincronização de Itens concluída com categorias!");
+      addItemLog("✅ Sincronização de Itens concluída com busca avançada de sprites!");
     } catch (error: any) { 
       addItemLog(`❌ Erro nos Itens: ${error.message}`); 
     } finally { 
