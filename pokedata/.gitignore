@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# artefatos de execução do script de importação (gerados localmente, não versionar)
+import-progress.json
+import-errors.log
+unmapped-game-names.txt
+debug-*.html
