@@ -31,7 +31,7 @@ export default function Header({ onNavigate }: HeaderProps) {
     ? pokemon.sprite_shiny 
     : pokemon?.sprite_default;
 
-  // Tudo padronizado no Lucide-React com strokeWidth 2.5 para manter o peso Neo-Brutalista
+  // Removido o Admin daqui para não inchar a barra inferior no mobile
   const navLinks = [
     { name: "Painel", path: "/dashboard", icon: <BookSearch size={22} strokeWidth={2.5} className="text-poke-yellow" /> },
     { name: "Pokédex", path: "/pokedata", icon: <BookText size={22} strokeWidth={2.5} className="text-poke-red" />},
@@ -39,12 +39,7 @@ export default function Header({ onNavigate }: HeaderProps) {
     { name: "Champions", path: "/champions", icon: <Crown size={22} strokeWidth={2.5} className="text-orange-400" /> },
     { name: "Caixas", path: "/home-organizer", icon: <Archive size={22} strokeWidth={2.5} className="text-emerald-400" /> },
     { name: "Bolsa", path: "/geral", icon: <Backpack size={22} strokeWidth={2.5} className="text-orange-400" /> }
-    
   ];
-
-  if (profileAny?.is_admin) {
-    navLinks.push({ name: "Admin", path: "/admin", icon: <Settings size={22} strokeWidth={2.5} className="text-gray-400" /> });
-  }
 
   const handleLogout = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -91,23 +86,36 @@ export default function Header({ onNavigate }: HeaderProps) {
           </div>
         </div>
 
-        {/* BOTÃO DE SAIR - MOBILE */}
-        <button
-          onClick={handleLogout}
-          className="md:hidden flex items-center justify-center w-10 h-10 bg-gray-800 border-2 border-gray-950 rounded-lg shadow-inner hover:border-red-500 active:scale-95 transition-all shrink-0"
-          title="Sair"
-        >
-          <LogOut size={20} strokeWidth={2.5} className="text-poke-red" />
-        </button>
+        {/* AÇÕES DE TOPO - MOBILE (Admin + Sair) */}
+        <div className="flex items-center gap-2 md:hidden">
+          {profileAny?.is_admin && (
+            <Link
+              href="/admin"
+              onClick={(e) => handleLinkClick(e, "/admin")}
+              className="flex items-center justify-center w-10 h-10 bg-gray-800 border-2 border-gray-950 rounded-lg shadow-inner hover:border-gray-500 active:scale-95 transition-all shrink-0"
+              title="Administração"
+            >
+              <Settings size={20} strokeWidth={2.5} className="text-gray-400" />
+            </Link>
+          )}
+          
+          <button
+            onClick={handleLogout}
+            className="flex items-center justify-center w-10 h-10 bg-gray-800 border-2 border-gray-950 rounded-lg shadow-inner hover:border-red-500 active:scale-95 transition-all shrink-0"
+            title="Sair"
+          >
+            <LogOut size={20} strokeWidth={2.5} className="text-poke-red" />
+          </button>
+        </div>
 
-        {/* NAVEGAÇÃO */}
+        {/* NAVEGAÇÃO PRINCIPAL */}
         <nav className="fixed md:static bottom-0 left-0 right-0 bg-gray-900 md:bg-transparent border-t-4 md:border-t-0 border-gray-950 p-2 md:p-0 flex justify-around md:justify-end md:gap-2 z-50">
           {navLinks.map((item) => (
             <Link 
               key={item.name} 
               href={item.path} 
               onClick={(e) => handleLinkClick(e, item.path)}
-              className={`flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 px-3 py-2 md:py-1.5 rounded-xl transition-all min-w-[64px] md:min-w-0 ${
+              className={`flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 px-2 sm:px-3 py-2 md:py-1.5 rounded-xl transition-all min-w-[56px] sm:min-w-[64px] md:min-w-0 ${
                 pathname === item.path 
                   ? "bg-gray-800 border-2 border-gray-950 shadow-neo text-white translate-y-[-4px] md:translate-y-0" 
                   : "text-gray-400 hover:text-white hover:bg-gray-800/50 border-2 border-transparent"
@@ -116,12 +124,23 @@ export default function Header({ onNavigate }: HeaderProps) {
               <div className="flex items-center justify-center">
                 {item.icon}
               </div>
-              <span className="text-[9px] md:text-xs font-black uppercase tracking-wider mt-0.5 md:mt-0">
+              <span className="text-[8px] sm:text-[9px] md:text-xs font-black uppercase tracking-wider mt-0.5 md:mt-0">
                 {item.name}
               </span>
             </Link>
           ))}
           
+          {/* BOTÃO DE ADMIN - DESKTOP */}
+          {profileAny?.is_admin && (
+            <Link 
+              href="/admin"
+              onClick={(e) => handleLinkClick(e, "/admin")}
+              className="hidden md:flex items-center px-4 py-1.5 ml-2 bg-gray-800 text-gray-400 border-2 border-gray-950 shadow-neo text-xs font-black uppercase tracking-wider hover:bg-gray-700 hover:text-white transition-all active:translate-y-0.5 rounded-xl"
+            >
+              <Settings size={16} strokeWidth={3} className="mr-2" /> Admin
+            </Link>
+          )}
+
           {/* BOTÃO DE SAIR - DESKTOP */}
           <button 
             onClick={handleLogout} 
