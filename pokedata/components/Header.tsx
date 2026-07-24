@@ -7,14 +7,13 @@ import { useUser } from "../contexts/UserContext";
 import { 
   Backpack, 
   BookText, 
-  Trophy, 
-  Swords, 
   Archive, 
   Settings, 
   LogOut, 
   User, 
   Gamepad2,
-  BookSearch
+  BookSearch,
+  Crown
 } from "lucide-react";
 
 interface HeaderProps {
@@ -37,8 +36,10 @@ export default function Header({ onNavigate }: HeaderProps) {
     { name: "Painel", path: "/dashboard", icon: <BookSearch size={22} strokeWidth={2.5} className="text-poke-yellow" /> },
     { name: "Pokédex", path: "/pokedata", icon: <BookText size={22} strokeWidth={2.5} className="text-poke-red" />},
     { name: "Times", path: "/team-builder", icon: <Gamepad2 size={22} strokeWidth={2.5} className="text-poke-blue" /> },
+    { name: "Champions", path: "/geral", icon: <Crown size={22} strokeWidth={2.5} className="text-orange-400" /> },
     { name: "Caixas", path: "/home-organizer", icon: <Archive size={22} strokeWidth={2.5} className="text-emerald-400" /> },
     { name: "Bolsa", path: "/geral", icon: <Backpack size={22} strokeWidth={2.5} className="text-orange-400" /> }
+    
   ];
 
   if (profileAny?.is_admin) {

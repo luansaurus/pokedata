@@ -31,23 +31,61 @@ export default function TeamRandomizerModal({ selectedFormat, currentTeam, onClo
     fetchTypes();
   }, []);
 
-  const handleRandomize = async () => {
-    const hasPokemon = currentTeam.some((m: any) => m !== null);
-    if (hasPokemon && !confirmOverwrite) {
-      setConfirmOverwrite(true);
-      return;
-    }
+const CHAMPIONS_API_NAME = "champions";
 
-    setIsGenerating(true);
+const handleRandomize = async () => {
+  const hasPokemon = currentTeam.some((m: any) => m !== null);
+  if (hasPokemon && !confirmOverwrite) {
+    setConfirmOverwrite(true);
+    return;
+  }
 
-    try {
+  setIsGenerating(true);
+
+  try {
+    let filtered: any[] = [];
+
+    if (selectedFormat === CHAMPIONS_API_NAME) {
+      const { data: overrides } = await supabase
+        .from("champions_roster_overrides")
+        .select("pokemon_id, status");
+      const overrideMap = new Map((overrides ?? []).map((o: any) => [o.pokemon_id, o.status]));
+
+      const { data: rosterPokes } = await supabase
+        .from("pokemon")
+        .select("id, name, sprite_default, sprite_shiny, is_legendary, is_mythical, has_mega, has_gmax, base_hp, base_atk, base_def, base_spa, base_spd, base_spe, base_species_id")
+        .is("base_species_id", null)
+        .contains("games", ["champions"]);
+
+      filtered = (rosterPokes ?? []).filter((p: any) => {
+        const status = overrideMap.get(p.id);
+        return status !== "removed" && status !== "banned";
+      });
+
+      const addedIds = (overrides ?? []).filter((o: any) => o.status === "added").map((o: any) => o.pokemon_id);
+      const alreadyIncluded = new Set(filtered.map((p: any) => p.id));
+      const missingIds = addedIds.filter((id: number) => !alreadyIncluded.has(id));
+      if (missingIds.length > 0) {
+        const { data: extra } = await supabase
+          .from("pokemon")
+          .select("id, name, sprite_default, sprite_shiny, is_legendary, is_mythical, has_mega, has_gmax, base_hp, base_atk, base_def, base_spa, base_spd, base_spe, base_species_id")
+          .in("id", missingIds);
+        if (extra) filtered = [...filtered, ...extra];
+      }
+
+      if (filters.type_id) {
+        const { data: typeIds } = await supabase.from("pokemon_type").select("pokemon_id").eq("type_id", filters.type_id);
+        const pIds = new Set((typeIds ?? []).map((t: any) => t.pokemon_id));
+        filtered = filtered.filter((p: any) => pIds.has(p.id));
+      }
+    } else {
       // 1. Busca os Pokémon válidos para a Dex selecionada
       const { data: gameData } = await supabase.from("games").select("version_group").eq("api_name", selectedFormat).maybeSingle();
       if (!gameData) throw new Error("Formato inválido.");
 
       const { data: dexEntries } = await supabase.from("game_pokedexes").select("id").eq("version_group_name", gameData.version_group);
       if (!dexEntries || dexEntries.length === 0) throw new Error("Pokédex não encontrada.");
-      
+
       const dexIds = dexEntries.map(d => d.id);
 
       let query = supabase
@@ -61,135 +99,126 @@ export default function TeamRandomizerModal({ selectedFormat, currentTeam, onClo
         `)
         .in("pokedex_id", dexIds);
 
-      // Filtro de Tipagem nativo do banco
       if (filters.type_id) {
-          const { data: typeIds } = await supabase.from("pokemon_type").select("pokemon_id").eq("type_id", filters.type_id);
-          const pIds = typeIds?.map(t => t.pokemon_id) || [];
-          query = query.in("pokemon_id", pIds);
+        const { data: typeIds } = await supabase.from("pokemon_type").select("pokemon_id").eq("type_id", filters.type_id);
+        const pIds = typeIds?.map(t => t.pokemon_id) || [];
+        query = query.in("pokemon_id", pIds);
       }
 
       const { data: dexPokemon, error } = await query;
       if (error) throw error;
 
-      let filtered = dexPokemon?.map((item: any) => item.pokemon).filter((p) => p !== null) || [];
-
-      // Filtro de Lendários
-      if (!filters.includeLegendaries) {
-        filtered = filtered.filter((p) => !p.is_legendary && !p.is_mythical);
-      }
-
-      // Embaralha o array completo
-      const shuffled = filtered.sort(() => 0.5 - Math.random());
-
-      let finalSelection: any[] = [];
-      const seenSpecies = new Set();
-      let currentIndex = 0;
-
-      // Caches locais para não consultar a mesma linha evolutiva duas vezes na mesma geração
-      const speciesCache = new Map();
-      const chainCache = new Map();
-
-      // FUNÇÃO: Busca na PokéAPI e verifica se é o estágio final da árvore
-      const checkIsFullyEvolved = async (speciesId: number) => {
-          try {
-              let speciesData = speciesCache.get(speciesId);
-              if (!speciesData) {
-                  const res = await fetch(`https://pokeapi.co/api/v2/pokemon-species/${speciesId}/`);
-                  if (!res.ok) return true; // Se falhar, aprovamos por segurança
-                  speciesData = await res.json();
-                  speciesCache.set(speciesId, speciesData);
-              }
-
-              const chainUrl = speciesData.evolution_chain.url;
-              let chainData = chainCache.get(chainUrl);
-              if (!chainData) {
-                  const res = await fetch(chainUrl);
-                  if (!res.ok) return true;
-                  chainData = await res.json();
-                  chainCache.set(chainUrl, chainData);
-              }
-
-              let isLeaf = false;
-              // Navega pela árvore procurando onde o Pokémon atual se encaixa
-              const checkLeaf = (node: any) => {
-                  if (node.species.name === speciesData.name) {
-                      // Se não tem 'evolves_to' ou está vazio, é o último estágio!
-                      if (!node.evolves_to || node.evolves_to.length === 0) {
-                          isLeaf = true;
-                      }
-                  } else if (node.evolves_to && node.evolves_to.length > 0) {
-                      node.evolves_to.forEach((n: any) => checkLeaf(n));
-                  }
-              };
-              
-              checkLeaf(chainData.chain);
-              return isLeaf;
-          } catch (e) {
-              return true; // Se a API cair no meio, não travamos o usuário
-          }
-      };
-
-      // Processamento em lotes (Para não travar a API com 50 requests simultâneos)
-      while (finalSelection.length < 6 && currentIndex < shuffled.length) {
-          const needed = 6 - finalSelection.length;
-          // Se estamos filtrando evolução, pegamos um lote maior prevendo que muitos serão descartados
-          const batchSize = filters.onlyFullyEvolved ? needed * 3 : needed; 
-          const batch = shuffled.slice(currentIndex, currentIndex + batchSize);
-          currentIndex += batchSize;
-
-          if (batch.length === 0) break;
-
-          // Processa o lote em paralelo para máxima velocidade
-          const results = await Promise.all(batch.map(async (p) => {
-              const speciesId = p.base_species_id || p.id;
-              
-              if (filters.noDuplicateEvolutionLine && seenSpecies.has(speciesId)) return null;
-
-              if (filters.onlyFullyEvolved) {
-                  const isLeaf = await checkIsFullyEvolved(speciesId);
-                  if (!isLeaf) return null; // Não é estágio final? Descartado!
-              }
-
-              return p;
-          }));
-
-          // Adiciona os aprovados ao time
-          for (const p of results) {
-              if (p && finalSelection.length < 6) {
-                  const speciesId = p.base_species_id || p.id;
-                  if (filters.noDuplicateEvolutionLine && seenSpecies.has(speciesId)) continue;
-                  
-                  finalSelection.push(p);
-                  seenSpecies.add(speciesId);
-              }
-          }
-      }
-
-      if (finalSelection.length === 0) {
-        alert("Nenhum Pokémon encontrado com estes filtros.");
-        setIsGenerating(false);
-        return;
-      }
-
-      const finalTeam = Array(6).fill(null);
-      finalSelection.forEach((p: any, index: number) => {
-        finalTeam[index] = {
-          pokemon_id: p.id, name: p.name, sprite_default: p.sprite_default, sprite_shiny: p.sprite_shiny,
-          has_mega: p.has_mega, has_gmax: p.has_gmax, base_hp: p.base_hp, base_atk: p.base_atk,
-          base_def: p.base_def, base_spa: p.base_spa, base_spd: p.base_spd, base_spe: p.base_spe,
-          is_shiny: false, moves: [null, null, null, null], ability: null, nature: "Hardy",
-          level: 50, evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, iv_spd: 31, spe: 31 }
-        };
-      });
-
-      onApply(finalTeam);
-      onClose();
-    } catch (err: any) {
-      console.error(err);
-    } finally {
-      setIsGenerating(false);
+      filtered = dexPokemon?.map((item: any) => item.pokemon).filter((p) => p !== null) || [];
     }
-  };
+
+    // Filtro de Lendários (comum aos dois caminhos)
+    if (!filters.includeLegendaries) {
+      filtered = filtered.filter((p) => !p.is_legendary && !p.is_mythical);
+    }
+
+    const shuffled = filtered.sort(() => 0.5 - Math.random());
+
+    let finalSelection: any[] = [];
+    const seenSpecies = new Set();
+    let currentIndex = 0;
+
+    const speciesCache = new Map();
+    const chainCache = new Map();
+
+    const checkIsFullyEvolved = async (speciesId: number) => {
+      try {
+        let speciesData = speciesCache.get(speciesId);
+        if (!speciesData) {
+          const res = await fetch(`https://pokeapi.co/api/v2/pokemon-species/${speciesId}/`);
+          if (!res.ok) return true;
+          speciesData = await res.json();
+          speciesCache.set(speciesId, speciesData);
+        }
+
+        const chainUrl = speciesData.evolution_chain.url;
+        let chainData = chainCache.get(chainUrl);
+        if (!chainData) {
+          const res = await fetch(chainUrl);
+          if (!res.ok) return true;
+          chainData = await res.json();
+          chainCache.set(chainUrl, chainData);
+        }
+
+        let isLeaf = false;
+        const checkLeaf = (node: any) => {
+          if (node.species.name === speciesData.name) {
+            if (!node.evolves_to || node.evolves_to.length === 0) {
+              isLeaf = true;
+            }
+          } else if (node.evolves_to && node.evolves_to.length > 0) {
+            node.evolves_to.forEach((n: any) => checkLeaf(n));
+          }
+        };
+
+        checkLeaf(chainData.chain);
+        return isLeaf;
+      } catch (e) {
+        return true;
+      }
+    };
+
+    while (finalSelection.length < 6 && currentIndex < shuffled.length) {
+      const needed = 6 - finalSelection.length;
+      const batchSize = filters.onlyFullyEvolved ? needed * 3 : needed;
+      const batch = shuffled.slice(currentIndex, currentIndex + batchSize);
+      currentIndex += batchSize;
+
+      if (batch.length === 0) break;
+
+      const results = await Promise.all(batch.map(async (p) => {
+        const speciesId = p.base_species_id || p.id;
+
+        if (filters.noDuplicateEvolutionLine && seenSpecies.has(speciesId)) return null;
+
+        if (filters.onlyFullyEvolved) {
+          const isLeaf = await checkIsFullyEvolved(speciesId);
+          if (!isLeaf) return null;
+        }
+
+        return p;
+      }));
+
+      for (const p of results) {
+        if (p && finalSelection.length < 6) {
+          const speciesId = p.base_species_id || p.id;
+          if (filters.noDuplicateEvolutionLine && seenSpecies.has(speciesId)) continue;
+
+          finalSelection.push(p);
+          seenSpecies.add(speciesId);
+        }
+      }
+    }
+
+    if (finalSelection.length === 0) {
+      alert("Nenhum Pokémon encontrado com estes filtros.");
+      setIsGenerating(false);
+      return;
+    }
+
+    const finalTeam = Array(6).fill(null);
+    finalSelection.forEach((p: any, index: number) => {
+      finalTeam[index] = {
+        pokemon_id: p.id, name: p.name, sprite_default: p.sprite_default, sprite_shiny: p.sprite_shiny,
+        has_mega: p.has_mega, has_gmax: p.has_gmax, base_hp: p.base_hp, base_atk: p.base_atk,
+        base_def: p.base_def, base_spa: p.base_spa, base_spd: p.base_spd, base_spe: p.base_spe,
+        is_shiny: false, moves: [null, null, null, null], ability: null, nature: "Hardy",
+        level: 50, evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }
+      };
+    });
+
+    onApply(finalTeam);
+    onClose();
+  } catch (err: any) {
+    console.error(err);
+  } finally {
+    setIsGenerating(false);
+  }
+};
 
   return (
     <div className="fixed inset-0 z-[100] bg-gray-950/90 backdrop-blur-sm flex items-center justify-center p-4">

@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
-import { X, Activity, Swords, Check, Loader2 } from "lucide-react";
+import { X, Activity, Swords, Check, Loader2, Package, Plus } from "lucide-react";
+import ItemSelectorModal from "./ItemSelectorModal";
 import StatControl from "./editorModalComponents/StatControl"; 
 import PokemonInfo from "./editorModalComponents/PokemonInfo";
 import MoveSlot from "./editorModalComponents/MoveSlot";
@@ -26,15 +27,21 @@ export default function PokemonEditorModal({ pokemon, selectedFormat, onClose, o
   const [isShiny, setIsShiny] = useState(pokemon.is_shiny || false);
   const [activeForm, setActiveForm] = useState<"base" | "mega" | "gmax">(pokemon.build?.activeForm || pokemon.active_form || "base");
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "success">("idle");
-  const [activeTab, setActiveTab] = useState<"stats" | "moves">("stats");
+  const [activeTab, setActiveTab] = useState<"stats" | "moves" | "item">("stats");
   const [moves, setMoves] = useState<any[]>(pokemon.build?.moves || pokemon.moves || [null, null, null, null]);
   const [editingMoveIndex, setEditingMoveIndex] = useState<number | null>(null);
+  const [selectedItem, setSelectedItem] = useState<any>(
+    pokemon.held_item ? { name: pokemon.held_item, sprite: pokemon.held_item_sprite || null } : null
+  );
+  const [isItemSelectorOpen, setIsItemSelectorOpen] = useState(false);
 
   useEffect(() => {
     setIsShiny(pokemon.is_shiny || false);
     setActiveForm(pokemon.build?.activeForm || pokemon.active_form || "base");
     setMoves(pokemon.build?.moves || pokemon.moves || [null, null, null, null]);
-    
+    setSelectedItem(
+      pokemon.held_item ? { name: pokemon.held_item, sprite: pokemon.held_item_sprite || null } : null
+    );
     if (pokemon.ability) {
         setSelectedAbility(pokemon.ability);
     } else if (pokemon.ability_id) {
@@ -115,17 +122,28 @@ export default function PokemonEditorModal({ pokemon, selectedFormat, onClose, o
                 <Activity size={18} strokeWidth={3} /> Stats & EVs
               </button>
               
-              <button 
-                onClick={() => setActiveTab("moves")} 
+              <button
+                onClick={() => setActiveTab("moves")}
                 className={`flex-1 py-3 font-black text-[10px] md:text-xs uppercase tracking-widest rounded-xl flex items-center justify-center gap-2 transition-all border-2 active:translate-y-1 active:shadow-none ${
-                  activeTab === "moves" 
-                    ? "bg-purple-500 text-white border-gray-950 shadow-sm" 
+                  activeTab === "moves"
+                    ? "bg-purple-500 text-white border-gray-950 shadow-sm"
                     : "bg-gray-800 text-gray-400 border-transparent hover:text-white hover:bg-gray-700"
                 }`}
               >
                 <Swords size={18} strokeWidth={3} /> Moveset
               </button>
-            </div>
+
+              <button
+                onClick={() => setActiveTab("item")}
+                className={`flex-1 py-3 font-black text-[10px] md:text-xs uppercase tracking-widest rounded-xl flex items-center justify-center gap-2 transition-all border-2 active:translate-y-1 active:shadow-none ${
+                  activeTab === "item"
+                    ? "bg-poke-yellow text-gray-950 border-gray-950 shadow-sm"
+                    : "bg-gray-800 text-gray-400 border-transparent hover:text-white hover:bg-gray-700"
+                }`}
+              >
+                <Package size={18} strokeWidth={3} /> Item
+              </button>            
+              </div>
 
             {/* CONTEÚDO DAS TABS */}
             <div className="flex-1 p-5 sm:p-6 md:overflow-y-auto custom-scrollbar">
@@ -169,6 +187,60 @@ export default function PokemonEditorModal({ pokemon, selectedFormat, onClose, o
                   </div>
                 </div>
               )}
+              {activeTab === "item" && (
+                <div className="space-y-6 animate-fade-in pb-4">
+                  <div className="bg-gray-950 border-2 border-gray-900 text-gray-400 px-4 py-3 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-widest shadow-inner flex items-center gap-2">
+                    <Package size={16} className="text-poke-yellow" />
+                    Item segurado pelo Pokémon em batalha
+                  </div>
+
+                  {selectedItem ? (
+                    <div className="flex items-center gap-4 bg-gray-900 border-4 border-gray-950 rounded-2xl p-4 shadow-neo">
+                      <div className="w-14 h-14 bg-gray-800 border-2 border-gray-950 rounded-full flex items-center justify-center shadow-inner shrink-0">
+                        {selectedItem.sprite ? (
+                          <img src={selectedItem.sprite} alt={selectedItem.name} className="w-10 h-10 object-contain rendering-pixelated" />
+                        ) : (
+                          <Package size={22} className="text-gray-500" />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-black text-white uppercase tracking-wider text-sm truncate">
+                          {selectedItem.name.replace(/-/g, " ")}
+                        </p>
+                        {selectedItem.effect && (
+                          <p className="text-[10px] text-gray-400 font-bold mt-0.5 line-clamp-2">{selectedItem.effect}</p>
+                        )}
+                      </div>
+                      <div className="flex flex-col gap-2 shrink-0">
+                        <button
+                          onClick={() => setIsItemSelectorOpen(true)}
+                          className="text-[9px] font-black uppercase bg-blue-600 text-white px-3 py-1.5 rounded-lg border-2 border-gray-950 hover:bg-blue-500 transition-all"
+                        >
+                          Trocar
+                        </button>
+                        <button
+                          onClick={() => setSelectedItem(null)}
+                          className="text-[9px] font-black uppercase bg-gray-700 text-gray-300 px-3 py-1.5 rounded-lg border-2 border-gray-950 hover:bg-gray-600 transition-all"
+                        >
+                          Remover
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setIsItemSelectorOpen(true)}
+                      className="w-full flex flex-col items-center justify-center gap-3 bg-gray-900 border-4 border-dashed border-gray-700 rounded-2xl py-10 hover:border-poke-yellow hover:bg-gray-800 transition-all group"
+                    >
+                      <div className="bg-gray-800 p-4 rounded-full group-hover:bg-poke-yellow group-hover:text-gray-950 transition-colors border-2 border-transparent group-hover:border-gray-950">
+                        <Plus size={28} className="text-gray-500 group-hover:text-gray-950" />
+                      </div>
+                      <span className="font-black text-[11px] tracking-widest uppercase text-gray-500 group-hover:text-white">
+                        Escolher Item
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -177,24 +249,25 @@ export default function PokemonEditorModal({ pokemon, selectedFormat, onClose, o
         <div className="p-5 border-t-4 border-gray-950 bg-gray-900 shrink-0 z-20 shadow-[0_-4px_10px_rgba(0,0,0,0.2)]">
           <button 
             disabled={saveStatus !== "idle"}
-            onClick={async () => { 
+            onClick={async () => {
               setSaveStatus("saving");
               await onSave({
-                  ...pokemon, 
-                  is_shiny: isShiny, 
+                  ...pokemon,
+                  is_shiny: isShiny,
                   nature: typeof nature === 'object' ? nature.name : nature,
                   level: level,
                   ability: selectedAbility,
                   ability_id: selectedAbility?.id || pokemon.ability_id,
                   active_form: activeForm,
+                  held_item: selectedItem?.name || null, // NOVO
                   ev_hp: evs.hp, ev_atk: evs.atk, ev_def: evs.def, ev_spa: evs.spa, ev_spd: evs.spd, ev_spe: evs.spe,
                   iv_hp: ivs.hp, iv_atk: ivs.atk, iv_def: ivs.def, iv_spa: ivs.spa, iv_spd: ivs.spd, iv_spe: ivs.spe,
-                  build: { evs, ivs, isShiny, activeForm, level, nature: (typeof nature === 'object' ? nature.name : nature), moves },
-                  moves: moves 
-              }); 
+                  build: { evs, ivs, isShiny, activeForm, level, nature: (typeof nature === 'object' ? nature.name : nature), moves, heldItem: selectedItem?.name || null }, // NOVO no build
+                  moves: moves
+              });
               setSaveStatus("success");
               await new Promise(resolve => setTimeout(resolve, 1000));
-              onClose(); 
+              onClose();
             }}
             className={`w-full py-4 rounded-2xl border-4 border-gray-950 font-black text-xs md:text-sm uppercase tracking-widest transition-all shadow-neo active:translate-y-1 active:shadow-none flex items-center justify-center gap-3 ${
               saveStatus === "saving" 
@@ -215,19 +288,30 @@ export default function PokemonEditorModal({ pokemon, selectedFormat, onClose, o
         </div>
       </div>
 
-      {editingMoveIndex !== null && (
-        <MoveSelectorModal 
-          pokemonName={pokemon.name} 
-          selectedFormat={selectedFormat} 
-          onClose={() => setEditingMoveIndex(null)} 
-          onSelect={(selectedMove: any) => { 
-            const newMoves = [...moves]; 
-            newMoves[editingMoveIndex] = selectedMove; 
-            setMoves(newMoves); 
-            setEditingMoveIndex(null); 
-          }} 
-        />
-      )}
+{editingMoveIndex !== null && (
+  <MoveSelectorModal
+    pokemonName={pokemon.name}
+    selectedFormat={selectedFormat}
+    onClose={() => setEditingMoveIndex(null)}
+    onSelect={(selectedMove: any) => {
+      const newMoves = [...moves];
+      newMoves[editingMoveIndex] = selectedMove;
+      setMoves(newMoves);
+      setEditingMoveIndex(null);
+    }}
+  />
+)}
+
+{isItemSelectorOpen && (
+  <ItemSelectorModal
+    selectedFormat={selectedFormat}
+    onClose={() => setIsItemSelectorOpen(false)}
+    onSelect={(item: any) => {
+      setSelectedItem(item);
+      setIsItemSelectorOpen(false);
+    }}
+  />
+)}
     </div>
   );
 }
