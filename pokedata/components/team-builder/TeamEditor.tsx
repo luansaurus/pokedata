@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   Gamepad2, Dices, Save, PenLine, Plus, ArrowLeft, X,
-  AlertTriangle, CheckCircle2, Palette, AlignLeft, ChevronDown, Lock
+  AlertTriangle, CheckCircle2, Palette, AlignLeft, ChevronDown, Lock, Loader2
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { NATURES, TYPE_COLORS } from "../../lib/teamBuilderConstants";
@@ -55,6 +55,9 @@ export default function TeamEditor({
   const [hasUnsavedChanges, setHasUnsavedChangesState] = useState(false);
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
 
+  // NOVO ESTADO: Controla os estados de feedback visual da persistência
+  const [isSaving, setIsSaving] = useState<'idle' | 'saving' | 'saved'>('idle');
+
   const setHasUnsavedChanges = (v: boolean) => {
     setHasUnsavedChangesState(v);
     onUnsavedChange?.(v);
@@ -93,7 +96,6 @@ export default function TeamEditor({
     fetchGames();
   }, [lockedFormat]);
 
-  // Carrega o time inicial (edição) ou reseta pra um time novo
   useEffect(() => {
     if (initialTeam) {
       setCurrentTeamId(initialTeam.id);
@@ -224,6 +226,8 @@ export default function TeamEditor({
     if (!user) return showNotification("Você precisa estar logado para salvar.", "error");
     if (!teamName.trim()) return showNotification("Dê um nome ao seu time!", "error");
 
+    setIsSaving('saving'); // 1. Ativa animação de carregamento
+
     try {
       let teamId = currentTeamId;
 
@@ -257,11 +261,19 @@ export default function TeamEditor({
       }
 
       setHasUnsavedChanges(false);
+      setIsSaving('saved'); // 2. Feedback de concluído com sucesso
       showNotification("Equipe salva com sucesso!", "success");
       onSaved?.();
-      setTimeout(() => onClose(), 600);
+      
+      // Congela por 1 segundo na tela para o usuário curtir o feedback visual de sucesso antes de fechar
+      setTimeout(() => {
+        onClose();
+        setIsSaving('idle');
+      }, 1000);
+
     } catch (err) {
       console.error(err);
+      setIsSaving('idle'); // Restaura o botão original em caso de quebra catastrófica
       showNotification("Erro ao salvar a equipe. Verifique o console.", "error");
     }
   };
@@ -469,8 +481,33 @@ export default function TeamEditor({
               )
             )}
 
-            <button onClick={handleSaveTeam} className="bg-blue-600 hover:bg-blue-500 border-4 border-gray-950 text-white px-6 py-3 rounded-2xl font-black uppercase tracking-wider transition-all shadow-neo active:translate-y-1 active:shadow-none flex items-center gap-2 w-full lg:w-auto justify-center">
-              <Save size={18} /> Salvar Time
+            {/* BOTÃO DE SALVAR INTERATIVO E ANIMADO */}
+            <button 
+              onClick={handleSaveTeam} 
+              disabled={isSaving !== 'idle'}
+              className={`border-4 border-gray-950 px-6 py-3 rounded-2xl font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 w-full lg:w-auto min-w-[160px] ${
+                isSaving === 'saving'
+                  ? "bg-gray-700 text-gray-400 cursor-not-allowed transform-none shadow-none"
+                  : isSaving === 'saved'
+                  ? "bg-emerald-600 text-white transform-none shadow-[3px_3px_0px_0px_#000]"
+                  : "bg-blue-600 text-white hover:bg-blue-500 shadow-neo active:translate-y-1 active:shadow-none"
+              }`}
+            >
+              {isSaving === 'saving' && (
+                <>
+                  <Loader2 size={18} className="animate-spin" /> Salvando...
+                </>
+              )}
+              {isSaving === 'saved' && (
+                <>
+                  <CheckCircle2 size={18} className="animate-bounce" /> Equipe Salva!
+                </>
+              )}
+              {isSaving === 'idle' && (
+                <>
+                  <Save size={18} /> Salvar Time
+                </>
+              )}
             </button>
           </div>
         </div>
