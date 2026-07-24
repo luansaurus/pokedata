@@ -14,7 +14,7 @@ import PokemonEditorModal from "./PokemonEditorModal";
 import TeamRandomizerModal from "./TeamRandomizerModal";
 import TeamAnalysis from "./TeamAnalysis";
 
-interface GameInfo { id: number; api_name: string; title: string; }
+interface GameInfo { id: number; api_name: string; title: string; supports_mega: boolean; supports_gmax: boolean; }
 
 interface TeamEditorProps {
   variant?: "page" | "modal";
@@ -41,6 +41,7 @@ export default function TeamEditor({
   const [themeColor, setThemeColor] = useState("normal");
   const [isFormatLoaded, setIsFormatLoaded] = useState(false);
   const [teamMembers, setTeamMembers] = useState<any[]>([null, null, null, null, null, null]);
+  const LOCKED_FORMATS = ["champions"];
 
   const [isThemeDropdownOpen, setIsThemeDropdownOpen] = useState(false);
   const [isFormatDropdownOpen, setIsFormatDropdownOpen] = useState(false);
@@ -77,8 +78,7 @@ export default function TeamEditor({
 
   useEffect(() => {
     const fetchGames = async () => {
-      const { data } = await supabase.from("games").select("id, api_name, title").order("id", { ascending: false });
-      if (data) {
+      const { data } = await supabase.from("games").select("id, api_name, title, supports_mega, supports_gmax").order("id", { ascending: false });      if (data) {
         setDbGames(data);
         if (lockedFormat) {
           setSelectedFormat(lockedFormat);
@@ -266,8 +266,10 @@ export default function TeamEditor({
     }
   };
 
+  const isFormatLocked = !!lockedFormat || LOCKED_FORMATS.includes(selectedFormat);
+
   const handleFormatChange = (val: string) => {
-    if (lockedFormat) return;
+    if (isFormatLocked) return;
     setSelectedFormat(val);
     localStorage.setItem("team_builder_format", val);
     setHasUnsavedChanges(true);
@@ -429,11 +431,11 @@ export default function TeamEditor({
             </div>
 
             {isFormatLoaded && (
-              lockedFormat ? (
+              isFormatLocked ? (
                 <div className="flex items-center bg-gray-900 border-4 border-gray-950 rounded-2xl px-4 py-3 shadow-neo gap-3 opacity-90">
                   <Lock size={16} className="text-poke-yellow" />
                   <span className="text-[11px] font-black uppercase tracking-widest text-white truncate max-w-[150px]">
-                    {selectedGameObj?.title || lockedFormat}
+                    {selectedGameObj?.title || selectedFormat}
                   </span>
                 </div>
               ) : (
@@ -496,6 +498,7 @@ export default function TeamEditor({
                 {member ? (
                   <TeamSlot
                     pokemon={member}
+                    mechanicsEnabled={{ mega: selectedGameObj?.supports_mega ?? false, gmax: selectedGameObj?.supports_gmax ?? false }}
                     onEdit={() => handleSlotClick(index)}
                     onRemove={(e: any) => handleRemovePokemon(index, e)}
                     onUpdate={async (updated: any) => {
