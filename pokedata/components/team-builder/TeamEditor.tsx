@@ -536,6 +536,7 @@ export default function TeamEditor({
                   <TeamSlot
                     pokemon={member}
                     mechanicsEnabled={{ mega: selectedGameObj?.supports_mega ?? false, gmax: selectedGameObj?.supports_gmax ?? false }}
+                    selectedFormat={selectedFormat}
                     onEdit={() => handleSlotClick(index)}
                     onRemove={(e: any) => handleRemovePokemon(index, e)}
                     onUpdate={async (updated: any) => {

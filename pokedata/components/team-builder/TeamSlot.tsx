@@ -1,8 +1,11 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Sparkles, Loader2, PenLine, Trash2, Package } from "lucide-react";
+import { Sparkles, Loader2, PenLine, Trash2, Package, Plus } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { TYPE_DATA } from "../../lib/teamBuilderConstants";
+
+// Importando o modal de itens para usar diretamente no Slot
+import ItemSelectorModal from "./ItemSelectorModal";
 
 const GMAX_ICON_URL = "https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/f/e8ddc4da-23dd-4502-b65b-378c9cfe5efa/dffv4gc-26ecc0c6-34dd-49ec-a93a-7360dd5a95fc.png/v1/fill/w_1280,h_1280/gigantamax_icon_by_jormxdos_dffv4gc-fullview.png?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1cm46YXBwOjdlMGQxODg5ODIyNjQzNzNhNWYwZDQxNWVhMGQyNmUwIiwiaXNzIjoidXJuOmFwcDo3ZTBkMTg4OTgyMjY0MzczYTVmMGQ0MTVlYTBkMjZlMCIsIm9iaiI6W1t7ImhlaWdodCI6Ijw9MTI4MCIsInBhdGgiOiIvZi9lOGRkYzRkYS0yM2RkLTQ1MDItYjY1Yi0zNzhjOWNmZTVlZmEvZGZmdjRnYy0yNmVjYzBjNi0zNGRkLTQ5ZWMtYTkzYS03MzYwZGQ1YTk1ZmMucG5nIiwid2lkdGgiOiI8PTEyODAifV1dLCJhdWQiOlsidXJuOnNlcnZpY2U6aW1hZ2Uub3BlcmF0aW9ucyJdfQ.upz_uLqCRF7S-DJzDuL5PH6jled4GkiHebFWE0-fMSM";
 const MEGA_ICON_URL = "https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png";
@@ -38,18 +41,22 @@ const calculateFinalStat = (statKey: string, base: number, ev: number, iv: numbe
 interface TeamSlotProps {
   pokemon: any;
   mechanicsEnabled?: { mega: boolean; gmax: boolean };
+  selectedFormat?: string; // <--- Adicionado para passar o formato para o Modal
   onEdit: () => void;
   onRemove: (e: React.MouseEvent) => void;
   onUpdate: (updatedPokemon: any) => void;
 }
 
-export default function TeamSlot({ pokemon, mechanicsEnabled, onEdit, onRemove, onUpdate }: TeamSlotProps) {
+export default function TeamSlot({ pokemon, mechanicsEnabled, selectedFormat = "", onEdit, onRemove, onUpdate }: TeamSlotProps) {
   const [dynamicSprite, setDynamicSprite] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState<any>(pokemon.formData || null);
   const [localAbility, setLocalAbility] = useState<any>(pokemon.ability || null);
   const [availableMegaForms, setAvailableMegaForms] = useState<string[]>([]);
   const [itemInfo, setItemInfo] = useState<any>(null);
+  
+  // Estado para controlar a abertura do modal de itens
+  const [isItemModalOpen, setIsItemModalOpen] = useState(false);
 
   const activeForm = pokemon.build?.activeForm || pokemon.active_form || "base";
   const isShiny = pokemon.build?.isShiny ?? pokemon.is_shiny ?? false;
@@ -88,7 +95,6 @@ export default function TeamSlot({ pokemon, mechanicsEnabled, onEdit, onRemove, 
     if (pokemon.ability) setLocalAbility(pokemon.ability);
   }, [pokemon.ability]);
 
-  // Descobre quantas formas Mega esse pokémon tem (uma única "mega", ou "mega-x"/"mega-y")
   useEffect(() => {
     let isMounted = true;
     const fetchMegaVariants = async () => {
@@ -107,7 +113,6 @@ export default function TeamSlot({ pokemon, mechanicsEnabled, onEdit, onRemove, 
     return () => { isMounted = false; };
   }, [pokemon.pokemon_id, pokemon.id, pokemon.has_mega]);
 
-  // Busca a sprite/efeito do item equipado
   useEffect(() => {
     let isMounted = true;
     if (!heldItemName) { setItemInfo(null); return; }
@@ -225,6 +230,16 @@ export default function TeamSlot({ pokemon, mechanicsEnabled, onEdit, onRemove, 
     });
   };
 
+  // Função para salvar o item selecionado via Modal
+  const handleSelectItem = (item: any) => {
+    onUpdate({
+      ...pokemon,
+      held_item: item.name,
+      build: { ...pokemon.build, heldItem: item.name }
+    });
+    setIsItemModalOpen(false);
+  };
+
   const renderTypeIcons = (typesArray: string[]) => {
     if (!typesArray || typesArray.length === 0) return null;
     return typesArray.map((t: string) => {
@@ -232,7 +247,7 @@ export default function TeamSlot({ pokemon, mechanicsEnabled, onEdit, onRemove, 
       if (!typeInfo) return null;
       return (
         <div key={t} className="w-5 h-5 rounded-full p-1 flex items-center justify-center border-2 border-gray-950 shadow-inner" style={{ backgroundColor: typeInfo.color }} title={t}>
-          <img src={typeInfo.icon} alt={t} className="w-full h-full drop-shadow-sm" />
+          <img src={typeInfo.icon} alt={t} className="w-full h-full drop-shadow-sm rendering-pixelated" />
         </div>
       );
     });
@@ -252,147 +267,171 @@ export default function TeamSlot({ pokemon, mechanicsEnabled, onEdit, onRemove, 
   };
 
   return (
-    <div className="flex flex-col items-center justify-between w-full h-full p-3 bg-gray-800 rounded-2xl border-4 border-gray-950 relative overflow-hidden transition-all shadow-inner">
+    <>
+      <div className="flex flex-col items-center justify-between w-full h-full p-3 bg-gray-800 rounded-2xl border-4 border-gray-950 relative overflow-hidden transition-all shadow-inner">
 
-      {/* Canto Superior Esquerdo - Mega / Gmax */}
-      <div className="absolute top-2 left-2 flex gap-1 z-10">
-        {megaAllowed && availableMegaForms.length === 1 && (
-          <button
-            onClick={(e) => handleSetForm(e, availableMegaForms[0])}
-            className={`p-1 rounded-full transition-all border-2 ${activeForm === availableMegaForms[0] ? "bg-purple-900 border-purple-500 shadow-neo" : "bg-gray-900 border-gray-800 hover:border-gray-500"}`}
-            title="Alternar Mega Evolução"
-          >
-            <img src={MEGA_ICON_URL} className={`w-4 h-4 drop-shadow-md transition-all rendering-pixelated ${activeForm === availableMegaForms[0] ? "opacity-100" : "opacity-40 grayscale"}`} alt="Mega" />
-          </button>
-        )}
-
-        {megaAllowed && availableMegaForms.length > 1 && availableMegaForms.map((formName) => {
-          const suffix = formName.includes("mega-x") ? "X" : formName.includes("mega-y") ? "Y": formName.includes("mega-z") ? "Z" : formName.replace("mega", "").charAt(0).toUpperCase();
-          const isActive = activeForm === formName;
-          return (
+        {/* Canto Superior Esquerdo - Mega / Gmax */}
+        <div className="absolute top-2 left-2 flex gap-1 z-10">
+          {megaAllowed && availableMegaForms.length === 1 && (
             <button
-              key={formName}
-              onClick={(e) => handleSetForm(e, formName)}
-              className="flex flex-col items-center gap-0.5"
-              title={`Mega ${suffix}`}
+              onClick={(e) => handleSetForm(e, availableMegaForms[0])}
+              className={`p-1 rounded-full transition-all border-2 ${activeForm === availableMegaForms[0] ? "bg-purple-900 border-purple-500 shadow-neo" : "bg-gray-900 border-gray-800 hover:border-gray-500"}`}
+              title="Alternar Mega Evolução"
             >
-              <div className={`p-1 rounded-full transition-all border-2 ${isActive ? "bg-purple-900 border-purple-500 shadow-neo" : "bg-gray-900 border-gray-800 hover:border-gray-500"}`}>
-                <img src={MEGA_ICON_URL} className={`w-4 h-4 drop-shadow-md transition-all rendering-pixelated ${isActive ? "opacity-100" : "opacity-40 grayscale"}`} alt="Mega" />
-              </div>
-              <span className={`text-[7px] font-black leading-none ${isActive ? "text-purple-300" : "text-gray-600"}`}>
-                {suffix}
-              </span>
+              <img src={MEGA_ICON_URL} className={`w-4 h-4 drop-shadow-md transition-all rendering-pixelated ${activeForm === availableMegaForms[0] ? "opacity-100" : "opacity-40 grayscale"}`} alt="Mega" />
             </button>
-          );
-        })}
+          )}
 
-        {gmaxAllowed && (
-          <button
-            onClick={(e) => handleSetForm(e, "gmax")}
-            className={`p-1 rounded-full transition-all border-2 ${activeForm === "gmax" ? "bg-red-900 border-poke-red shadow-neo" : "bg-gray-900 border-gray-800 hover:border-gray-500"}`}
-            title="Alternar Gigantamax"
-          >
-            <img src={GMAX_ICON_URL} className={`w-4 h-4 drop-shadow-md transition-all rendering-pixelated ${activeForm === "gmax" ? "opacity-100" : "opacity-40 grayscale"}`} alt="Gmax" />
-          </button>
-        )}
-      </div>
+          {megaAllowed && availableMegaForms.length > 1 && availableMegaForms.map((formName) => {
+            const suffix = formName.includes("mega-x") ? "X" : formName.includes("mega-y") ? "Y": formName.includes("mega-z") ? "Z" : formName.replace("mega", "").charAt(0).toUpperCase();
+            const isActive = activeForm === formName;
+            return (
+              <button
+                key={formName}
+                onClick={(e) => handleSetForm(e, formName)}
+                className="flex flex-col items-center gap-0.5"
+                title={`Mega ${suffix}`}
+              >
+                <div className={`p-1 rounded-full transition-all border-2 ${isActive ? "bg-purple-900 border-purple-500 shadow-neo" : "bg-gray-900 border-gray-800 hover:border-gray-500"}`}>
+                  <img src={MEGA_ICON_URL} className={`w-4 h-4 drop-shadow-md transition-all rendering-pixelated ${isActive ? "opacity-100" : "opacity-40 grayscale"}`} alt="Mega" />
+                </div>
+                <span className={`text-[7px] font-black leading-none ${isActive ? "text-purple-300" : "text-gray-600"}`}>
+                  {suffix}
+                </span>
+              </button>
+            );
+          })}
 
-      {/* Canto Superior Direito - Shiny */}
-      <div className="absolute top-2 right-2 flex gap-1 z-10">
-        <button
-          onClick={handleToggleShiny}
-          className={`p-1.5 rounded-full transition-all border-2 ${isShiny ? "bg-yellow-900/50 border-poke-yellow shadow-neo text-poke-yellow" : "bg-gray-900 border-gray-800 text-gray-600 hover:border-gray-500"}`}
-          title="Alternar Shiny"
-        >
-          <Sparkles size={14} className="drop-shadow-sm" fill={isShiny ? "currentColor" : "none"} />
-        </button>
-      </div>
-
-      {/* Sprite Central */}
-      <div className="flex-1 flex items-center justify-center min-h-[80px]">
-        {loading ? (
-          <Loader2 className="w-12 h-12 text-gray-600 animate-spin" />
-        ) : (
-          <img src={sprite} alt={pokemon.name} className="w-20 h-20 object-contain rendering-pixelated drop-shadow-xl transition-transform hover:scale-110" />
-        )}
-      </div>
-
-      {/* Base de Dados e Status */}
-      <div className="text-center w-full mt-auto flex flex-col items-center gap-1.5">
-
-        <div className="flex flex-col items-center gap-1 w-full bg-gray-900 border-2 border-gray-950 rounded-xl p-1 shadow-inner">
-          <p className="text-xs font-black text-white truncate uppercase tracking-wider w-full px-1">
-            {pokemon.name.replace(/-/g, " ")}{activeForm !== "base" ? ` ${activeForm.replace("mega-", "mega ")}` : ""}
-          </p>
-          <div className="flex justify-center gap-1.5">
-            {renderTypeIcons(currentTypes)}
-          </div>
-        </div>
-
-        {/* Habilidade */}
-        <div className="w-full flex items-center justify-center">
-          {localAbility?.name ? (
-            <span
-              className="text-[9px] font-black uppercase tracking-wider bg-gray-950 text-[#00E5FF] border-2 border-gray-800 px-2 py-1 rounded-lg truncate w-full shadow-inner cursor-help"
-              title={localAbility.effect_short || "Descrição Indisponível"}
+          {gmaxAllowed && (
+            <button
+              onClick={(e) => handleSetForm(e, "gmax")}
+              className={`p-1 rounded-full transition-all border-2 ${activeForm === "gmax" ? "bg-red-900 border-poke-red shadow-neo" : "bg-gray-900 border-gray-800 hover:border-gray-500"}`}
+              title="Alternar Gigantamax"
             >
-              {localAbility.name}
-            </span>
-          ) : (
-            <span className="text-[9px] font-black uppercase tracking-wider text-gray-600 bg-gray-950 border-2 border-gray-900 px-2 py-1 rounded-lg w-full">
-              {loading ? "Buscando..." : "Sem Habilidade"}
-            </span>
+              <img src={GMAX_ICON_URL} className={`w-4 h-4 drop-shadow-md transition-all rendering-pixelated ${activeForm === "gmax" ? "opacity-100" : "opacity-40 grayscale"}`} alt="Gmax" />
+            </button>
           )}
         </div>
 
-        {/* Item Equipado */}
-        {heldItemName && (
-          <div
-            className="w-full flex items-center justify-center gap-1.5 bg-gray-950 border-2 border-gray-800 rounded-lg px-2 py-1 shadow-inner cursor-help"
-            title={itemInfo?.effect || heldItemName}
+        {/* Canto Superior Direito - Shiny */}
+        <div className="absolute top-2 right-2 flex gap-1 z-10">
+          <button
+            onClick={handleToggleShiny}
+            className={`p-1.5 rounded-full transition-all border-2 ${isShiny ? "bg-yellow-900/50 border-poke-yellow shadow-neo text-poke-yellow" : "bg-gray-900 border-gray-800 text-gray-600 hover:border-gray-500"}`}
+            title="Alternar Shiny"
           >
-            {itemInfo?.sprite ? (
-              <img src={itemInfo.sprite} alt={heldItemName} className="w-4 h-4 object-contain rendering-pixelated shrink-0" />
-            ) : (
-              <Package size={11} className="text-poke-yellow shrink-0" />
-            )}
-            <span className="text-[9px] font-black uppercase tracking-wider text-poke-yellow truncate">
-              {heldItemName.replace(/-/g, " ")}
-            </span>
-          </div>
-        )}
-
-        {/* Stats Grid */}
-        <div className="grid grid-cols-3 gap-x-1 gap-y-1 text-[8px] bg-gray-950 p-1.5 rounded-xl border-2 border-gray-900 w-full shadow-inner">
-          {renderStat("HP", "hp", actualBaseStats.hp)}
-          {renderStat("Atk", "atk", actualBaseStats.atk)}
-          {renderStat("Def", "def", actualBaseStats.def)}
-          {renderStat("SpA", "spa", actualBaseStats.spa)}
-          {renderStat("SpD", "spd", actualBaseStats.spd)}
-          {renderStat("Spe", "spe", actualBaseStats.spe)}
+            <Sparkles size={14} className="drop-shadow-sm" fill={isShiny ? "currentColor" : "none"} />
+          </button>
         </div>
 
-        {/* Botões de Ação Inferiores */}
-        <div className="flex justify-between items-center w-full mt-1 gap-2">
-          <button
-            onClick={onEdit}
-            className="flex-1 flex items-center justify-center gap-1.5 text-[10px] font-black uppercase tracking-wider bg-blue-600 text-white border-2 border-gray-950 hover:bg-blue-500 py-1.5 rounded-xl transition-all shadow-neo active:translate-y-0.5 active:shadow-none"
-          >
-            <PenLine size={12} /> Editar
-          </button>
+        {/* Sprite Central */}
+        <div className="flex-1 flex items-center justify-center min-h-[80px]">
+          {loading ? (
+            <Loader2 className="w-12 h-12 text-gray-600 animate-spin" />
+          ) : (
+            <img src={sprite} alt={pokemon.name} className="w-20 h-20 object-contain rendering-pixelated drop-shadow-xl transition-transform hover:scale-110" />
+          )}
+        </div>
 
-          <p className="text-[9px] font-black text-gray-400 capitalize bg-gray-900 px-2 py-1.5 rounded-xl border-2 border-gray-950 shadow-inner flex items-center justify-center flex-1">
-            {nature} LVL {level}
-          </p>
+        {/* Base de Dados e Status */}
+        <div className="text-center w-full mt-auto flex flex-col items-center gap-1.5 z-10">
 
-          <button
-            onClick={onRemove}
-            className="text-white hover:text-red-100 flex items-center justify-center p-1.5 bg-red-600 border-2 border-gray-950 hover:bg-red-500 rounded-xl transition-all shadow-neo active:translate-y-0.5 active:shadow-none"
-          >
-            <Trash2 size={14} />
-          </button>
+          <div className="flex flex-col items-center gap-1 w-full bg-gray-900 border-2 border-gray-950 rounded-xl p-1 shadow-inner">
+            <p className="text-xs font-black text-white truncate uppercase tracking-wider w-full px-1">
+              {pokemon.name.replace(/-/g, " ")}{activeForm !== "base" ? ` ${activeForm.replace("mega-", "mega ")}` : ""}
+            </p>
+            <div className="flex justify-center gap-1.5">
+              {renderTypeIcons(currentTypes)}
+            </div>
+          </div>
+
+          {/* Habilidade */}
+          <div className="w-full flex items-center justify-center">
+            {localAbility?.name ? (
+              <span
+                className="text-[9px] font-black uppercase tracking-wider bg-gray-950 text-[#00E5FF] border-2 border-gray-800 px-2 py-1 rounded-lg truncate w-full shadow-inner cursor-help"
+                title={localAbility.effect_short || "Descrição Indisponível"}
+              >
+                {localAbility.name}
+              </span>
+            ) : (
+              <span className="text-[9px] font-black uppercase tracking-wider text-gray-600 bg-gray-950 border-2 border-gray-900 px-2 py-1 rounded-lg w-full">
+                {loading ? "Buscando..." : "Sem Habilidade"}
+              </span>
+            )}
+          </div>
+
+          {/* NOVO: Item Equipado Interativo */}
+          <div className="w-full flex items-center justify-center">
+            {heldItemName ? (
+              <button
+                onClick={(e) => { e.stopPropagation(); setIsItemModalOpen(true); }}
+                className="w-full flex items-center justify-center gap-1.5 bg-gray-950 border-2 border-gray-800 hover:border-poke-yellow hover:bg-gray-900 rounded-lg px-2 py-1 shadow-inner cursor-pointer transition-colors active:translate-y-px"
+                title={itemInfo?.effect || heldItemName}
+              >
+                {itemInfo?.sprite ? (
+                  <img src={itemInfo.sprite} alt={heldItemName} className="w-4 h-4 object-contain rendering-pixelated shrink-0" />
+                ) : (
+                  <Package size={11} className="text-poke-yellow shrink-0" />
+                )}
+                <span className="text-[9px] font-black uppercase tracking-wider text-poke-yellow truncate">
+                  {heldItemName.replace(/-/g, " ")}
+                </span>
+              </button>
+            ) : (
+              <button
+                onClick={(e) => { e.stopPropagation(); setIsItemModalOpen(true); }}
+                className="w-full flex items-center justify-center gap-1.5 bg-gray-900 border-2 border-dashed border-gray-700 hover:border-poke-yellow hover:bg-gray-800 rounded-lg px-2 py-1 shadow-inner cursor-pointer transition-colors group active:translate-y-px"
+              >
+                <Plus size={11} className="text-gray-500 group-hover:text-poke-yellow transition-colors" strokeWidth={3} />
+                <span className="text-[9px] font-black uppercase tracking-wider text-gray-500 group-hover:text-poke-yellow truncate transition-colors">
+                  Equipar Item
+                </span>
+              </button>
+            )}
+          </div>
+
+          {/* Stats Grid */}
+          <div className="grid grid-cols-3 gap-x-1 gap-y-1 text-[8px] bg-gray-950 p-1.5 rounded-xl border-2 border-gray-900 w-full shadow-inner mt-0.5">
+            {renderStat("HP", "hp", actualBaseStats.hp)}
+            {renderStat("Atk", "atk", actualBaseStats.atk)}
+            {renderStat("Def", "def", actualBaseStats.def)}
+            {renderStat("SpA", "spa", actualBaseStats.spa)}
+            {renderStat("SpD", "spd", actualBaseStats.spd)}
+            {renderStat("Spe", "spe", actualBaseStats.spe)}
+          </div>
+
+          {/* Botões de Ação Inferiores */}
+          <div className="flex justify-between items-center w-full mt-1 gap-2">
+            <button
+              onClick={onEdit}
+              className="flex-1 flex items-center justify-center gap-1.5 text-[10px] font-black uppercase tracking-wider bg-blue-600 text-white border-2 border-gray-950 hover:bg-blue-500 py-1.5 rounded-xl transition-all shadow-neo active:translate-y-0.5 active:shadow-none"
+            >
+              <PenLine size={12} /> Editar
+            </button>
+
+            <p className="text-[9px] font-black text-gray-400 capitalize bg-gray-900 px-2 py-1.5 rounded-xl border-2 border-gray-950 shadow-inner flex items-center justify-center flex-1">
+              {nature} LVL {level}
+            </p>
+
+            <button
+              onClick={onRemove}
+              className="text-white hover:text-red-100 flex items-center justify-center p-1.5 bg-red-600 border-2 border-gray-950 hover:bg-red-500 rounded-xl transition-all shadow-neo active:translate-y-0.5 active:shadow-none"
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+
+      {/* Renderiza o Modal de Seleção de Itens se estiver aberto */}
+      {isItemModalOpen && (
+        <ItemSelectorModal
+          selectedFormat={selectedFormat}
+          onClose={() => setIsItemModalOpen(false)}
+          onSelect={handleSelectItem}
+        />
+      )}
+    </>
   );
 }
