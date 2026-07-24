@@ -167,7 +167,7 @@ export default function TeamBuilderPage() {
 
                     <div className="flex justify-between items-start mb-4 relative z-10">
                       <div>
-                        <h3 className="font-black text-xl text-white uppercase tracking-widest truncate max-w-[200px]">{team.name}</h3>
+                        <h3 className="font-black text-xl text-white uppercase tracking-widest max-w-[200px]">{team.name}</h3>
                         <span className="text-[10px] font-black uppercase tracking-widest bg-gray-950 px-2 py-1 rounded-lg text-[#00E5FF] mt-1 inline-block border-2 border-gray-800 shadow-inner">
                           {team.format ? team.format.replace(/-/g, " ") : "Formato Livre"}
                         </span>
