@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { Loader2, Swords, Search, AlertCircle, X, Filter } from "lucide-react";
+import { fetchValidMovesForPokemon } from "../../lib/moveSelection";
 
 interface MoveSelectorModalProps {
   pokemonName: string;
@@ -32,74 +33,24 @@ export default function MoveSelectorModal({ pokemonName, selectedFormat, onClose
   const [selectedType, setSelectedType] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
 
-  useEffect(() => {
-    let isMounted = true;
-    
-    const fetchValidMoves = async () => {
-      setLoading(true);
-      setError(false);
-      try {
-        const { data: gameData } = await supabase.from("games").select("version_group").eq("api_name", selectedFormat).maybeSingle();
-        
-        let targetVersion = gameData?.version_group;
-        const versionMap: Record<string, string> = {
-            "legends-za": "champions",
-            "legends-arceus": "legends-arceus",
-            "scarlet-violet": "scarlet-violet"
-        };
-        
-        if (targetVersion && versionMap[targetVersion]) targetVersion = versionMap[targetVersion];
-
-        const cleanName = pokemonName.toLowerCase().replace(/ /g, "-");
-        const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${cleanName}`);
-        if (!res.ok) throw new Error("API Falhou");
-        const pokeJson = await res.json();
-        
-        const validMovesMap = new Map();
-        
-        pokeJson.moves.forEach((m: any) => {
-          let detail = m.version_group_details.find((v: any) => v.version_group.name === targetVersion);
-          if (!detail) detail = m.version_group_details.find((v: any) => v.version_group.name === "scarlet-violet");
-          if (!detail && m.version_group_details.length > 0) detail = m.version_group_details[m.version_group_details.length - 1];
-
-          if (detail) {
-            validMovesMap.set(m.move.name, { method: detail.move_learn_method.name, level: detail.level_learned_at });
-          }
-        });
-
-        const { data: allDbMoves, error: dbError } = await supabase.from("move").select(`*, type ( name, color, icon )`);
-        if (dbError || !allDbMoves) throw new Error("DB falhou");
-
-        const groups: Record<string, any[]> = {}; 
-        
-        allDbMoves.forEach(dbMove => {
-          const apiName = dbMove.name.toLowerCase().replace(/ /g, "-");
-          const learnInfo = validMovesMap.get(apiName);
-          
-          if (learnInfo) {
-            let method = learnInfo.method;
-            if (!groups[method]) groups[method] = [];
-
-            groups[method].push({
-                id: dbMove.id, name: dbMove.name, effect_short: dbMove.effect_short, effect_full: dbMove.effect_full,
-                level: learnInfo.level, power: dbMove.power ?? "--", accuracy: dbMove.accuracy ?? "--",
-                pp: dbMove.pp ?? "--", damage_class: dbMove.damage_class ?? "status", type: dbMove.type ?? { name: "normal", color: "#9CA3AF" }
-            });
-          }
-        });
-
-        if (isMounted) setGroupedMoves(groups);
-      } catch (err) {
-        console.error(err);
-        setError(true);
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
-
-    fetchValidMoves();
-    return () => { isMounted = false; };
-  }, [pokemonName, selectedFormat]);
+useEffect(() => {
+  let isMounted = true;
+  const loadMoves = async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const groups = await fetchValidMovesForPokemon(pokemonName, selectedFormat);
+      if (isMounted) setGroupedMoves(groups);
+    } catch (err) {
+      console.error(err);
+      setError(true);
+    } finally {
+      if (isMounted) setLoading(false);
+    }
+  };
+  loadMoves();
+  return () => { isMounted = false; };
+}, [pokemonName, selectedFormat]);
 
   const filterMoves = (moves: any[]) => {
     return moves.filter(m => {

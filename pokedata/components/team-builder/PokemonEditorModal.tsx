@@ -1,12 +1,14 @@
 "use client";
 import { useState, useEffect } from "react";
-import { X, Activity, Swords, Check, Loader2, Package, Plus } from "lucide-react";
 import ItemSelectorModal from "./ItemSelectorModal";
 import StatControl from "./editorModalComponents/StatControl"; 
 import PokemonInfo from "./editorModalComponents/PokemonInfo";
 import MoveSlot from "./editorModalComponents/MoveSlot";
 import { usePokemonBuild } from "../../hooks/usePokemonBuild";
 import MoveSelectorModal from "./MoveSelectorModal";
+import { X, Activity, Swords, Check, Loader2, Package, Plus, Wand2 } from "lucide-react";
+import { fetchValidMovesForPokemon, pickBestMoveset, ScoredMove } from "../../lib/moveSelection";
+
 
 const NATURES = [
   { name: "Hardy", plus: "none", minus: "none" }, { name: "Docile", plus: "none", minus: "none" },
@@ -22,6 +24,9 @@ export default function PokemonEditorModal({ pokemon, selectedFormat, onClose, o
   const { evs, setEvs, ivs, setIvs, level, setLevel, nature, setNature, calculateStat, remainingEvs } = usePokemonBuild(pokemon);
   const getEv = (s: string) => evs[s as keyof typeof evs] ?? pokemon[`ev_${s}`] ?? 0;
   const getIv = (s: string) => ivs[s as keyof typeof ivs] ?? pokemon[`iv_${s}`] ?? 31;
+  const [autoFilling, setAutoFilling] = useState(false);
+
+const [autoFillError, setAutoFillError] = useState<string | null>(null);
   
   const [selectedAbility, setSelectedAbility] = useState<any>(pokemon.ability || { id: pokemon.ability_id, name: pokemon.ability?.name || "" } || null);
   const [isShiny, setIsShiny] = useState(pokemon.is_shiny || false);
@@ -55,6 +60,7 @@ export default function PokemonEditorModal({ pokemon, selectedFormat, onClose, o
         const nObj = NATURES.find(n => n.name === nName) || NATURES[2];
         setNature(nObj);
     }
+    
   }, [pokemon]);
 
   const handleRemoveMove = (index: number) => {
@@ -62,6 +68,28 @@ export default function PokemonEditorModal({ pokemon, selectedFormat, onClose, o
     newMoves[index] = null;
     setMoves(newMoves);
   };
+const handleAutoFillMoves = async () => {
+  setAutoFilling(true);
+  setAutoFillError(null);
+  try {
+    const rawTypes = pokemon.types || pokemon.pokemon_type || [];
+    const pokemonTypes = rawTypes.map((t: any) => typeof t === 'string' ? t : (t.type?.name || t.name)).filter(Boolean);
+    const groups = await fetchValidMovesForPokemon(pokemon.name, selectedFormat);
+    const best = pickBestMoveset(groups, pokemonTypes);
+    if (best.length === 0) {
+      setAutoFillError("Nenhum golpe válido encontrado pra esse formato.");
+      return;
+    }
+    const filled: (ScoredMove | null)[] = [null, null, null, null];
+    best.forEach((m, i) => { filled[i] = m; });
+    setMoves(filled);
+  } catch (e: any) {
+    console.error(e);
+    setAutoFillError(e?.message || "Erro desconhecido ao buscar golpes.");
+  } finally {
+    setAutoFilling(false);
+  }
+};
 
   return (
     <div className="fixed inset-0 z-50 bg-gray-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 animate-fade-in">
@@ -169,10 +197,23 @@ export default function PokemonEditorModal({ pokemon, selectedFormat, onClose, o
 
               {activeTab === "moves" && (
                 <div className="space-y-6 animate-fade-in pb-4">
-                  <div className="bg-gray-950 border-2 border-gray-900 text-gray-400 px-4 py-3 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-widest shadow-inner flex items-center gap-2">
-                    <Swords size={16} className="text-purple-500" />
-                    Monte o arsenal tático do seu Pokémon (Mín. 1, Máx. 4)
-                  </div>
+                  <div className="bg-gray-950 border-2 border-gray-900 text-gray-400 px-4 py-3 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-widest shadow-inner flex items-center justify-between gap-2 flex-wrap">
+                  <span className="flex items-center gap-2">
+                    <Swords size={16} className="text-purple-500" /> Monte o arsenal tático (Mín. 1, Máx. 4)
+                  </span>
+                  <button
+                    onClick={handleAutoFillMoves}
+                    disabled={autoFilling}
+                    className="shrink-0 flex items-center gap-1.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-[9px] font-black uppercase px-3 py-1.5 rounded-lg border-2 border-gray-950 transition-all active:translate-y-0.5"
+                  >
+                    {autoFilling ? <Loader2 size={12} className="animate-spin" /> : <Wand2 size={12} />} Auto-Preencher
+                  </button>
+                  {autoFillError && (
+  <p className="text-red-400 text-[10px] font-black uppercase mt-2 bg-red-950/30 border-2 border-red-500/40 rounded-lg px-3 py-2">
+    ⚠ {autoFillError}
+  </p>
+)}
+                </div>
                   
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {moves.map((move, index) => (
