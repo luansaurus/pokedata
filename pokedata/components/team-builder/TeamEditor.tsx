@@ -278,7 +278,7 @@ export default function TeamEditor({
     }
   };
 
-  const isFormatLocked = !!lockedFormat || LOCKED_FORMATS.includes(selectedFormat);
+  const isFormatLocked = !!lockedFormat || (!!initialTeam && initialTeam.format === "champions");
 
   const handleFormatChange = (val: string) => {
     if (isFormatLocked) return;
