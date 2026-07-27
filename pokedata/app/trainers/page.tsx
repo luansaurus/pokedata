@@ -6,7 +6,7 @@ import { Loader2, Users, ShieldQuestion, Search, MapPin, Award } from "lucide-re
 import { fetchTrainerList, TrainerListItem } from "../../lib/trainers";
 
 // Ordem ideal que queremos exibir as regiões na tela
-const REGION_ORDER = ["Kanto", "Johto", "Hoenn", "Sinnoh", "Unova", "Kalos", "Alola", "Galar", "Paldea", "Hisui"];
+const REGION_ORDER = ["Kanto", "Johto", "Hoenn", "Sinnoh", "Unova", "Kalos", "Alola", "Galar", "Paldea", "Hisui", "Legends: ZA"];
 
 export default function TrainersPage() {
   const [trainers, setTrainers] = useState<TrainerListItem[]>([]);

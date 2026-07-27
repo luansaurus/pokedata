@@ -1,0 +1,28 @@
+[Bede] Gigantamax
+[Calem] Meowstic
+[Carmine] Morpeko
+[Diantha] Gourgeist
+[Kabu] Gigantamax
+[Kahili] Oricorio
+[Larry] Dudunsparce
+[Larry] Oinkologne
+[Larry] Oricorio
+[Leon] Aegislash
+[Leon] Gigantamax
+[Lysandre] Pyroar
+[Malva] Pyroar
+[Marnie] Gigantamax
+[Marnie] Morpeko
+[Nemona] Dudunsparce
+[Nemona] Lycanroc
+[Nessa] Gigantamax
+[Olivia] Lycanroc
+[Olympia] Meowstic
+[Opal] Gigantamax
+[Piers] Toxtricity
+[Professor Kukui] Lycanroc
+[Raihan] Gigantamax
+[Ryme] Mimikyu
+[Ryme] Toxtricity
+[Serena (game)] Meowstic
+[Wikstrom] Aegislash

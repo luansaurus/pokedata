@@ -1,0 +1,29 @@
+[Allister] Shield
+[Avery] Shield
+[Bea] Sword
+[Gordie] Sword
+[Gwynn] Legends: Z-A
+[Jacinthe] Legends: Z-A
+[Kiawe] Sun
+[Kiawe] Ultra Sun
+[Klara] Sword
+[Korrina] Legends: Z-A
+[Lana] Ultra Moon
+[Lebanne] Legends: Z-A
+[Lida] Legends: Z-A
+[Lysandre] Legends: Z-A
+[Lysandre] Ultra Moon
+[Lysandre] Ultra Sun
+[Mallow] Moon
+[Mallow] Ultra Moon
+[Mallow] Ultra Sun
+[Melony] Shield
+[Milo] Shield
+[Milo] Sword
+[Nanu] Ultra Moon
+[Naveen] Legends: Z-A
+[Sophocles] Ultra Sun
+[Tarragon] Legends: Z-A
+[Taunie] Legends: Z-A
+[Urbain] Legends: Z-A
+[Vinnie] Legends: Z-A

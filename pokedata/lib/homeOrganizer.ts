@@ -13,6 +13,7 @@ export interface OrganizerSettings {
   organizationType: OrganizationType;
   gameId?: number | null;
   gameGroupId?: number | null;
+  selectedPokedexIds?: string[] | null; // <-- NOVA PROPRIEDADE: Array com IDs de Pokédex específicas
   includeShiny: boolean;
   includeForms: boolean;
   includeGender: boolean;
@@ -45,17 +46,15 @@ export interface GeneratedBox {
   slots: (BoxSlotData | null)[];
 }
 
-// Utilitário de lotes (usado para dividir arrays grandes e montar boxes)
 function chunk<T>(arr: T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
   return out;
 }
 
-// 1. Lista base de pokémon, ordenada por jogo/DLC ou pokedex nacional
+// 1. Lista base de pokémon, ordenada e agora filtrada por Pokédex específicas
 async function fetchBasePokemonList(settings: OrganizerSettings): Promise<PokemonRow[]> {
   if (settings.organizationType === "national") {
-    // PAGINAÇÃO para ignorar o limite de 1000 resultados do Supabase
     let allData: PokemonRow[] = [];
     let start = 0;
     const step = 1000;
@@ -72,7 +71,7 @@ async function fetchBasePokemonList(settings: OrganizerSettings): Promise<Pokemo
       if (data && data.length > 0) {
         allData.push(...data);
         start += step;
-        if (data.length < step) break; // Chegou na última página
+        if (data.length < step) break;
       } else {
         break;
       }
@@ -82,39 +81,49 @@ async function fetchBasePokemonList(settings: OrganizerSettings): Promise<Pokemo
 
   let versionGroupNames: string[] = [];
 
-  if (settings.gameGroupId) {
-    const { data: group, error } = await supabase
-      .from("game_group")
-      .select("versions")
-      .eq("id", settings.gameGroupId)
-      .single();
-    if (error) throw error;
-    versionGroupNames = group?.versions ?? [];
-  } else if (settings.gameId) {
-    const { data: game, error } = await supabase
-      .from("games")
-      .select("version_group")
-      .eq("id", settings.gameId)
-      .single();
-    if (error) throw error;
-    if (game?.version_group) versionGroupNames = [game.version_group];
+  // Se o usuário não filtrou Pokédex específicas, mapeamos o grupo inteiro do jogo normalmente
+  if (!settings.selectedPokedexIds || settings.selectedPokedexIds.length === 0) {
+    if (settings.gameGroupId) {
+      const { data: group, error } = await supabase
+        .from("game_group")
+        .select("versions")
+        .eq("id", settings.gameGroupId)
+        .single();
+      if (error) throw error;
+      versionGroupNames = group?.versions ?? [];
+    } else if (settings.gameId) {
+      const { data: game, error } = await supabase
+        .from("games")
+        .select("version_group")
+        .eq("id", settings.gameId)
+        .single();
+      if (error) throw error;
+      if (game?.version_group) versionGroupNames = [game.version_group];
+    }
   }
 
-  if (versionGroupNames.length === 0) return [];
+  let pokedexIds: string[] = settings.selectedPokedexIds ?? [];
 
-  const { data: pokedexes, error: pdxError } = await supabase
-    .from("game_pokedexes")
-    .select("id, version_group_name, pokedex_api_id")
-    .in("version_group_name", versionGroupNames)
-    .order("pokedex_api_id", { ascending: true });
-  if (pdxError) throw pdxError;
-  if (!pokedexes || pokedexes.length === 0) return [];
+  // Caso precise resolver os IDs das Pokédexes pelo grupo de jogos automaticamente (Fluxo Padrão)
+  if (pokedexIds.length === 0 && versionGroupNames.length > 0) {
+    const { data: pokedexes, error: pdxError } = await supabase
+      .from("game_pokedexes")
+      .select("id, version_group_name, pokedex_api_id")
+      .in("version_group_name", versionGroupNames)
+      .order("pokedex_api_id", { ascending: true });
+    if (pdxError) throw pdxError;
+    
+    if (pokedexes && pokedexes.length > 0) {
+      const orderedPokedexes = versionGroupNames.flatMap((vg) =>
+        pokedexes.filter((p) => p.version_group_name === vg)
+      );
+      pokedexIds = orderedPokedexes.map((p) => p.id);
+    }
+  }
 
-  const orderedPokedexes = versionGroupNames.flatMap((vg) =>
-    pokedexes.filter((p) => p.version_group_name === vg)
-  );
-  const pokedexIds = orderedPokedexes.map((p) => p.id);
+  if (pokedexIds.length === 0) return [];
 
+  // Busca os monstrinhos vinculados estritamente às Pokédexes resolvidas/selecionadas
   const { data: entries, error: entriesError } = await supabase
     .from("game_pokedex_pokemon")
     .select("pokedex_id, pokemon_id, entry_number")
@@ -131,8 +140,10 @@ async function fetchBasePokemonList(settings: OrganizerSettings): Promise<Pokemo
 
   const orderedPokemonIds: number[] = [];
   const seen = new Set<number>();
-  for (const pdx of orderedPokedexes) {
-    const list = (entriesByPokedex.get(pdx.id) ?? []).sort(
+  
+  // Mantém a ordenação sequencial baseada no ID da Pokédex
+  for (const pId of pokedexIds) {
+    const list = (entriesByPokedex.get(pId) ?? []).sort(
       (a, b) => (a.entry_number ?? 0) - (b.entry_number ?? 0)
     );
     for (const e of list) {
@@ -143,7 +154,6 @@ async function fetchBasePokemonList(settings: OrganizerSettings): Promise<Pokemo
     }
   }
 
-  // BUSCA EM LOTES (Evita que o .in() quebre se houverem mais de 1000 IDs na Regional)
   const pokemonRows: PokemonRow[] = [];
   const idChunks = chunk(orderedPokemonIds, 500); 
   
@@ -167,7 +177,6 @@ async function expandWithForms(baseList: PokemonRow[]): Promise<PokemonRow[]> {
   if (baseList.length === 0) return baseList;
   const baseIds = baseList.map((p) => p.id);
 
-  // BUSCA EM LOTES (A Pokédex Nacional passa >1025 IDs, o que quebra o .in() do Supabase sem lotes)
   const forms: PokemonRow[] = [];
   const baseIdChunks = chunk(baseIds, 500);
 
@@ -273,19 +282,20 @@ export async function generateBoxLayout(settings: OrganizerSettings): Promise<Ge
   return boxes;
 }
 
-// 4. Opções de jogo pro dropdown do setup
+// 4. Opções de jogo e sub-método para buscar sub-pokedexes de um jogo selecionado
 export interface GameOption {
   type: "game" | "group";
   id: number;
   label: string;
   logo?: string | null;
+  versionGroup?: string;
 }
 
 export async function fetchGameOptions(): Promise<GameOption[]> {
   const [{ data: games, error: gamesError }, { data: groups, error: groupsError }] =
     await Promise.all([
-      supabase.from("games").select("id, title, logo").order("generation", { ascending: true }),
-      supabase.from("game_group").select("id, title"),
+      supabase.from("games").select("id, title, logo, version_group").order("generation", { ascending: true }),
+      supabase.from("game_group").select("id, title, versions"),
     ]);
   if (gamesError) throw gamesError;
   if (groupsError) throw groupsError;
@@ -295,6 +305,7 @@ export async function fetchGameOptions(): Promise<GameOption[]> {
     id: g.id,
     label: g.title,
     logo: g.logo,
+    versionGroup: g.version_group ?? undefined
   }));
   const groupOptions: GameOption[] = (groups ?? []).map((g) => ({
     type: "group" as const,
@@ -303,6 +314,92 @@ export async function fetchGameOptions(): Promise<GameOption[]> {
   }));
 
   return [...gameOptions, ...groupOptions];
+}
+
+// NOVA FUNÇÃO: Busca as sub-pokedexes disponíveis para o formato selecionado (Base, DLC1, DLC2...)
+// NOVA FUNÇÃO: Busca as sub-pokedexes disponíveis baseando-se estritamente na coluna 'name' do banco
+export async function fetchPokedexOptions(gameOpt: GameOption): Promise<{ id: string; name: string }[]> {
+  let groups: string[] = [];
+
+  if (gameOpt.type === "group") {
+    const { data } = await supabase.from("game_group").select("versions").eq("id", gameOpt.id).single();
+    groups = data?.versions ?? [];
+  } else if (gameOpt.versionGroup) {
+    groups = [gameOpt.versionGroup];
+  }
+
+  if (groups.length === 0) return [];
+
+  // Busca as sub-caixas trazendo a coluna 'name' diretamente do banco de dados
+  const { data, error } = await supabase
+    .from("game_pokedexes")
+    .select("id, name") 
+    .in("version_group_name", groups)
+    .order("pokedex_api_id", { ascending: true });
+
+  if (error) throw error;
+  
+  // Dicionário mapeando estritamente os nomes de strings guardados na coluna "name" do seu banco
+  const dbNamesMapping: Record<string, string> = {
+    // Kanto & Johto
+    "kanto": "Kanto",
+    "original-johto": "Johto (Original)",
+    "updated-johto": "Johto (Updated)",
+    "letsgo-kanto": "Kanto (Let's Go)",
+    
+    // Hoenn & Sinnoh
+    "hoenn": "Hoenn (Original)",
+    "updated-hoenn": "Hoenn (Updated)",
+    "original-sinnoh": "Sinnoh (Original)",
+    "extended-sinnoh": "Sinnoh (Platinum Extended)",
+    
+    // Unova & Kalos
+    "original-unova": "Unova (Original)",
+    "updated-unova": "Unova (B2W2)",
+    "kalos-central": "Kalos Central",
+    "kalos-coastal": "Kalos Coastal",
+    "kalos-mountain": "Kalos Mountain",
+    
+    // Alola
+    "original-alola": "Alola (Original)",
+    "original-melemele": "Melemele Island",
+    "original-akala": "Akala Island",
+    "original-ulaula": "Ula'ula Island",
+    "original-poni": "Poni Island",
+    "updated-alola": "Alola (Ultra)",
+    "updated-melemele": "Melemele Island (Ultra)",
+    "updated-akala": "Akala Island (Ultra)",
+    "updated-ulaula": "Ula'ula Island (Ultra)",
+    "updated-poni": "Poni Island (Ultra)",
+    
+    // Galar & Hisui
+    "galar": "Galar",
+    "isle-of-armor": "Isle of Armor (DLC)",
+    "crown-tundra": "Crown Tundra (DLC)",
+    "hisui": "Hisui",
+    
+    // Scarlet / Violet (Paldea)
+    "paldea": "Paldea (Base)",
+    "kitakami": "Kitakami (The Teal Mask)",
+    "blueberry": "Blueberry Academy (The Indigo Disk)",
+    
+    // Legends: Z-A
+    "lumiose-city": "Lumiose City",
+    "hyperspace": "Hyperspace Dex"
+  };
+
+  return (data ?? []).map(p => {
+    const rawDbName = String(p.name || "").toLowerCase().trim();
+    
+    // Tenta encontrar no dicionário, se for um nome novo ou não mapeado, limpa os traços e capitaliza
+    const friendlyName = dbNamesMapping[rawDbName] || 
+      rawDbName.replace(/-/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase());
+
+    return {
+      id: p.id,
+      name: friendlyName
+    };
+  });
 }
 
 // 5. Persistência
@@ -412,14 +509,13 @@ export async function toggleSlotCaught(slotId: string, caught: boolean) {
     .eq("id", slotId);
   if (error) throw error;
 }
+
 export async function deleteOrganizerSetting(settingsId: string) {
-  // cascade apaga as boxes e os slots dela automaticamente
   const { error } = await supabase.from("user_organizer_settings").delete().eq("id", settingsId);
   if (error) throw error;
 }
 
 export async function deleteBox(boxId: string) {
-  // cascade apaga os slots dela automaticamente
   const { error } = await supabase.from("user_boxes").delete().eq("id", boxId);
   if (error) throw error;
 }

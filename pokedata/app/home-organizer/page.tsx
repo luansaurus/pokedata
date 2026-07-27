@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
-import { ChevronLeft, ChevronRight, Trash2, ArrowLeft, Loader2, Eye, EyeOff, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight, Trash2, ArrowLeft, Loader2, Eye, Sparkles } from "lucide-react";
 import ConfirmModal from "../../components/ConfirmModal";
 import { useUser } from "../../contexts/UserContext";
 import { loadUserBoxes, toggleSlotCaught, deleteBox } from "../../lib/homeOrganizer";
@@ -8,6 +8,7 @@ import OrganizerSetup from "../../components/OrganizerSetup";
 import OrganizerList from "../../components/OrganizerList";
 import BoxSearch from "../../components/BoxSearch";
 import Header from "@/components/Header";
+import MissingPokemonModal from "../../components/MissingPokemonModal";
 
 type View = "list" | "boxes" | "setup";
 
@@ -21,8 +22,8 @@ export default function HomeOrganizerPage() {
   const [confirmDeleteBox, setConfirmDeleteBox] = useState(false);
   const [deletingBox, setDeletingBox] = useState(false);
 
-  // Nova flag para filtrar apenas os que faltam na visualização da Box ativa
-  const [showOnlyMissing, setShowOnlyMissing] = useState(false);
+  // Controle de abertura do novo Modal de Faltantes
+  const [isMissingModalOpen, setIsMissingModalOpen] = useState(false);
 
   const refreshBoxes = useCallback(async () => {
     if (!profile || !selectedSettingsId) return;
@@ -205,18 +206,14 @@ export default function HomeOrganizerPage() {
               </button>
             </div>
 
-            {/* BARRA DE BOTÕES DE FILTRAGEM */}
+            {/* BOTÃO DO MODAL DE FALTANTES */}
             <div className="flex justify-end px-1">
               <button
-                onClick={() => setShowOnlyMissing(!showOnlyMissing)}
-                className={`flex items-center gap-2 px-4 py-2 border-4 border-gray-950 rounded-xl font-black text-xs uppercase tracking-wider shadow-neo active:translate-y-0.5 active:shadow-none transition-all ${
-                  showOnlyMissing 
-                    ? "bg-yellow-500 text-gray-950 border-gray-950" 
-                    : "bg-gray-800 text-gray-400 border-gray-950 hover:text-white"
-                }`}
+                onClick={() => setIsMissingModalOpen(true)}
+                className="flex items-center gap-2 px-5 py-2.5 bg-[#FF0055] border-4 border-gray-950 rounded-xl font-black text-xs uppercase tracking-wider text-white shadow-[4px_4px_0px_rgba(0,0,0,1)] active:translate-y-1 active:shadow-none transition-all hover:bg-rose-500"
               >
-                {showOnlyMissing ? <EyeOff size={16} /> : <Eye size={16} />}
-                {showOnlyMissing ? "Mostrando o que falta" : "Mostrar o que falta"}
+                <Eye size={18} strokeWidth={2.5} />
+                Lista de Faltantes
               </button>
             </div>
           </div>
@@ -231,9 +228,6 @@ export default function HomeOrganizerPage() {
                 .map((slot: any) => {
                   const sprite = activeBox.is_shiny ? slot.pokemon?.sprite_shiny : slot.pokemon?.sprite_default;
                   
-                  // Se o filtro estiver ativado, as caixas capturadas reduzem a opacidade quase a zero e desativam cliques
-                  const isFilteredOut = showOnlyMissing && slot.pokemon_id && slot.is_caught;
-
                   return (
                     <div
                       key={slot.id}
@@ -241,12 +235,11 @@ export default function HomeOrganizerPage() {
                       className={`aspect-square rounded-2xl border-4 flex items-center justify-center cursor-pointer transition-all relative overflow-hidden group
                         ${slot.is_caught ? "bg-gray-700 border-[#00E5FF] shadow-inner" : "bg-gray-950 border-gray-900 shadow-inner hover:border-gray-800"}
                         ${!slot.pokemon_id ? "opacity-30 cursor-default hover:border-gray-900" : ""}
-                        ${slot.id === highlightedSlotId ? "ring-4 ring-[#00E5FF] animate-pulse z-10" : ""}
-                        ${isFilteredOut ? "opacity-5 border-dashed border-gray-900 bg-gray-950 pointer-events-none" : ""}`}
+                        ${slot.id === highlightedSlotId ? "ring-4 ring-[#00E5FF] animate-pulse z-10" : ""}`}
                     >
                       <div className="absolute inset-0 bg-[linear-gradient(rgba(0,0,0,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(0,0,0,0.05)_1px,transparent_1px)] bg-[size:8px_8px] pointer-events-none opacity-50" />
                       
-                      {sprite && !isFilteredOut && (
+                      {sprite && (
                         <img
                           src={sprite}
                           alt={slot.pokemon?.name ?? ""}
@@ -268,6 +261,13 @@ export default function HomeOrganizerPage() {
         confirmLabel={deletingBox ? "Excluindo..." : "Excluir Box"}
         onCancel={() => setConfirmDeleteBox(false)}
         onConfirm={confirmDeleteBoxAction}
+      />
+
+      <MissingPokemonModal 
+        isOpen={isMissingModalOpen}
+        onClose={() => setIsMissingModalOpen(false)}
+        boxes={boxes}
+        onJumpToSlot={handleJumpToSlot}
       />
     </div>
   );
