@@ -171,6 +171,7 @@ const runPokemonSync = async () => {
               species_url: speciesRef.url,
               sprite_default: pokeDetail.sprites.other["official-artwork"].front_default || pokeDetail.sprites.front_default,
               sprite_shiny: pokeDetail.sprites.other["official-artwork"].front_shiny || pokeDetail.sprites.front_shiny,
+              cry_url: pokeDetail.cries?.latest || pokeDetail.cries?.legacy || null, // NOVO
               is_default: variety.is_default,
               base_species_id: variety.is_default ? null : specDetail.id,
               form_name: formName,

@@ -6,6 +6,7 @@ import { supabase } from "../../lib/supabase";
 import { Loader2, Zap, Shield, Heart, Search, Dices, ArrowRight, Sparkles } from "lucide-react";
 import Header from "../../components/Header";
 import Link from "next/link";
+import PokopiaLinkCard from "../../components/PokopiaLinkCard";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -138,43 +139,52 @@ export default function DashboardPage() {
           </form>
         </div>
 
-        {/* CARDS DE ESTATÍSTICA */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <Link href="/team-builder" className="bg-gray-800 border-4 border-gray-950 rounded-3xl p-6 shadow-neo hover:-translate-y-1 transition-all cursor-pointer hover:border-[#00E5FF] group"> 
-            <div className="flex items-center gap-3 mb-4">
-              <div className="p-2 bg-gray-950 rounded-lg shadow-inner group-hover:bg-gray-900 transition-colors">
-                <Zap size={24} style={{ color: themeColor }} />
+        {/* CARDS DE ESTATÍSTICA E LINKS (Grid principal) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 items-stretch">
+          <Link href="/team-builder" className="bg-gray-800 border-4 border-gray-950 rounded-3xl p-6 shadow-neo hover:-translate-y-1 transition-all cursor-pointer hover:border-[#00E5FF] group flex flex-col justify-between"> 
+            <div>
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2 bg-gray-950 rounded-lg shadow-inner group-hover:bg-gray-900 transition-colors">
+                  <Zap size={24} style={{ color: themeColor }} />
+                </div>
+                <h3 className="font-black text-[11px] uppercase tracking-widest text-gray-400">Suas Equipes</h3>
               </div>
-              <h3 className="font-black text-[11px] uppercase tracking-widest text-gray-400">Suas Equipes</h3>
+              <p className="text-5xl font-pixel text-white mb-2">{teamsCount}</p>
             </div>
-            <p className="text-5xl font-pixel text-white mb-2">{teamsCount}</p>
             <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest">Equipes táticas prontas.</p>
           </Link>
 
-          <Link href="/home-organizer" className="bg-gray-800 border-4 border-gray-950 rounded-3xl p-6 shadow-neo hover:-translate-y-1 transition-all cursor-pointer hover:border-[#00E5FF] group">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="p-2 bg-gray-950 rounded-lg shadow-inner group-hover:bg-gray-900 transition-colors">
-                <Shield size={24} style={{ color: themeColor }} />
+          <Link href="/home-organizer" className="bg-gray-800 border-4 border-gray-950 rounded-3xl p-6 shadow-neo hover:-translate-y-1 transition-all cursor-pointer hover:border-[#00E5FF] group flex flex-col justify-between">
+            <div>
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2 bg-gray-950 rounded-lg shadow-inner group-hover:bg-gray-900 transition-colors">
+                  <Shield size={24} style={{ color: themeColor }} />
+                </div>
+                <h3 className="font-black text-[11px] uppercase tracking-widest text-gray-400">Pokédex Nacional</h3>
               </div>
-              <h3 className="font-black text-[11px] uppercase tracking-widest text-gray-400">Pokédex Nacional</h3>
+              <p className="text-5xl font-pixel text-white mb-2">{caughtCount}</p>
             </div>
-            <p className="text-5xl font-pixel text-white mb-2">{caughtCount}</p>
             <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest leading-tight">
               Pokémon capturados.<br/>
               <span className="text-[8px] text-gray-600">(Na caixa de organização "Nacional")</span>
             </p>
           </Link>
 
-          <Link href="/profile" className="bg-gray-800 border-4 border-gray-950 rounded-3xl p-6 shadow-neo hover:-translate-y-1 transition-all cursor-pointer hover:border-[#00E5FF] group">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="p-2 bg-gray-950 rounded-lg shadow-inner group-hover:bg-gray-900 transition-colors">
-                <Heart size={24} style={{ color: themeColor }} />
+          <Link href="/profile" className="bg-gray-800 border-4 border-gray-950 rounded-3xl p-6 shadow-neo hover:-translate-y-1 transition-all cursor-pointer hover:border-[#00E5FF] group flex flex-col justify-between">
+            <div>
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2 bg-gray-950 rounded-lg shadow-inner group-hover:bg-gray-900 transition-colors">
+                  <Heart size={24} style={{ color: themeColor }} />
+                </div>
+                <h3 className="font-black text-[11px] uppercase tracking-widest text-gray-400">Parceiro</h3>
               </div>
-              <h3 className="font-black text-[11px] uppercase tracking-widest text-gray-400">Parceiro</h3>
+              <p className="text-2xl font-black uppercase tracking-widest text-white mb-2" title={favoriteName}>{favoriteName}</p>
             </div>
-            <p className="text-2xl font-black uppercase tracking-widest text-white mb-2 truncate" title={favoriteName}>{favoriteName}</p>
             <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest">O guia do seu time.</p>
           </Link>
+
+          {/* NOVO LINK CARD RENDERIZADO DIRETAMENTE NO GRID */}
+          <PokopiaLinkCard />
         </div>
 
         {/* POKÉMON ALEATÓRIO NEO-BRUTALISTA */}

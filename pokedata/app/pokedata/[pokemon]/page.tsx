@@ -3,8 +3,7 @@
 import { useEffect, useState, use } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Header from "../../../components/Header";
-import { supabase } from "../../../lib/supabase";
-import { Loader2, AlertCircle, Search, ChevronLeft, ChevronRight, Crown, Star, Sparkles } from "lucide-react";
+import { supabase } from "../../../lib/supabase";import { Loader2, AlertCircle, Search, ChevronLeft, ChevronRight, Crown, Star, Sparkles, Volume2 } from "lucide-react";
 
 import PokemonOverview from "../../../components/pokemon/PokemonOverview";
 import PokemonMoves from "../../../components/pokemon/PokemonMoves";
@@ -57,6 +56,11 @@ const changePokemonSilently = (newPokemonName: string) => {
   setCurrentPokemon(newPokemonName);
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
+  const playCry = () => {
+  if (!dbPokemon?.cry_url) return;
+  const audio = new Audio(dbPokemon.cry_url);
+  audio.play().catch(() => {});
+};
 
   useEffect(() => {
     const fetchPokemonDetails = async () => {
@@ -90,8 +94,7 @@ const changePokemonSilently = (newPokemonName: string) => {
         if (!res.ok) throw new Error();
         const pokeJson = await res.json();
 
-        const { data: dbPoke } = await supabase.from("pokemon").select("id, name, base_species_id, genus, pokedex_text, is_legendary, is_mythical, form_name").eq("name", currentPokemon).single();
-
+        const { data: dbPoke } = await supabase.from("pokemon").select("id, name, base_species_id, genus, is_legendary, is_mythical, form_name, cry_url").eq("name", currentPokemon).single();
         if (dbPoke) {
           setDbPokemon(dbPoke);
           const speciesId = dbPoke.base_species_id || dbPoke.id;
@@ -106,6 +109,8 @@ const changePokemonSilently = (newPokemonName: string) => {
             } catch (e) { console.error(e); }
           }
           setData(pokeJson);
+
+
           
           const { data: relatedForms } = await supabase.from("pokemon").select("name, form_name, is_default").or(`id.eq.${speciesId},base_species_id.eq.${speciesId}`).order("id");
           if (relatedForms) {
@@ -242,8 +247,19 @@ const changePokemonSilently = (newPokemonName: string) => {
 
                  <div className="bg-[#DEDEDE] border-4 border-gray-950 rounded-xl p-3 flex-1 flex flex-col shadow-inner relative">
                     <div className="flex justify-between items-center bg-gray-950 text-white px-3 py-1.5 rounded border-2 border-gray-700 shadow-inner mb-3">
-                       <h1 className="text-lg md:text-xl font-black uppercase tracking-widest">{data.name.replace("-", " ")}</h1>
-                       <span className="font-pixel text-xs text-gray-300">no. {String(data.id).padStart(3, '0')}</span>
+                      <div className="flex items-center gap-2">
+                        <h1 className="text-lg md:text-xl font-black uppercase tracking-widest">{data.name.replace("-", " ")}</h1>
+                        {dbPokemon?.cry_url && (
+                          <button
+                            onClick={playCry}
+                            title="Ouvir cry"
+                            className="p-1.5 bg-gray-800 rounded-full border-2 border-gray-700 hover:bg-gray-700 hover:border-[#00E5FF] transition-all active:scale-90"
+                          >
+                            <Volume2 size={13} className="text-[#00E5FF]" />
+                          </button>
+                        )}
+                      </div>
+                      <span className="font-pixel text-xs text-gray-300">no. {String(data.id).padStart(3, '0')}</span>
                     </div>
 
                     <div className="flex-1 bg-white border-2 border-gray-400 rounded flex items-center justify-center relative overflow-hidden group min-h-[200px]">
