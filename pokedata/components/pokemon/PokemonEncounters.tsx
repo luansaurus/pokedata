@@ -98,6 +98,23 @@ export default function PokemonEncounters({ pokemonData, encountersUrl, dbGames,
   useEffect(() => {
     if (selectedGameParam) setActiveFilter(selectedGameParam);
   }, [selectedGameParam]);
+  // Geração em que cada forma regional foi introduzida — usado pra não mostrar
+// cards de jogos anteriores à existência da forma (ex: Rattata-Alola em Diamond/Pearl)
+const REGION_MIN_GENERATION: Record<string, number> = {
+  alola: 7,
+  galar: 8,
+  hisui: 8,
+  paldea: 9,
+};
+
+function getMinGenerationForForm(formName: string | null): number {
+  if (!formName) return 0;
+  const lower = formName.toLowerCase();
+  for (const [region, gen] of Object.entries(REGION_MIN_GENERATION)) {
+    if (lower.includes(region)) return gen;
+  }
+  return 0;
+}
 
   const fetchEncounters = async () => {
   try {
@@ -119,6 +136,10 @@ export default function PokemonEncounters({ pokemonData, encountersUrl, dbGames,
 
     const dexLookupId = formRow?.base_species_id ?? formRow?.id ?? pokemonData.id;
 
+// NOVO: só aplica restrição de geração se for de fato uma forma regional (tem base_species_id)
+const minGeneration = formRow?.base_species_id
+  ? getMinGenerationForForm(formRow.form_name)
+  : 0;
     if (formRow) {
       const rootId = formRow.base_species_id ?? formRow.id;
       const { data: forms } = await supabase
@@ -200,8 +221,9 @@ export default function PokemonEncounters({ pokemonData, encountersUrl, dbGames,
     });
 
     dbGames.forEach((game) => {
-      const inDex = !!dexByVersionGroup[game.version_group];
-      if (!inDex || grouped[game.api_name]) return;
+  if (minGeneration && game.generation < minGeneration) return; // forma regional ainda não existia nesse jogo
+  const inDex = !!dexByVersionGroup[game.version_group];
+  if (!inDex || grouped[game.api_name]) return;
 
       grouped[game.api_name] = {
         title: game.title,
