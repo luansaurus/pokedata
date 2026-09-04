@@ -159,24 +159,25 @@ export default function OrganizerList({ onSelect, onCreateNew }: Props) {
                   </div>
                 </div>
               </button>
-              
               {/* BARRAS DE CONCLUSÃO SEPARADAS E BOTÕES */}
               <div className="flex flex-col md:flex-row items-stretch md:items-center gap-4 border-t-2 border-gray-700 pt-4 md:border-0 md:pt-0 w-full md:w-auto">
                 
                 <div className="flex flex-col gap-1.5 w-full md:w-auto">
-                  {/* BARRA NORMAL */}
-                  <div className="bg-gray-950 border-2 border-gray-950 p-1.5 rounded-xl flex items-center gap-2 shadow-inner min-w-[210px] justify-between">
-                    <span className="text-[8px] font-black text-emerald-400 bg-gray-900 px-1.5 py-0.5 rounded border border-gray-800 uppercase tracking-widest">Reg</span>
-                    <span className="text-[10px] font-black text-gray-300 uppercase tracking-widest whitespace-nowrap">
-                      {prog.caughtNormal}/{prog.totalNormal}
-                    </span>
-                    <div className="w-16 bg-gray-800 h-2.5 border border-gray-900 rounded overflow-hidden">
-                      <div style={{ width: `${pctNormal}%` }} className="bg-emerald-400 h-full transition-all" />
+                  {/* BARRA NORMAL (Só aparece se a caixa possuir Pokémon normais) */}
+                  {prog.totalNormal > 0 && (
+                    <div className="bg-gray-950 border-2 border-gray-950 p-1.5 rounded-xl flex items-center gap-2 shadow-inner min-w-[210px] justify-between">
+                      <span className="text-[8px] font-black text-emerald-400 bg-gray-900 px-1.5 py-0.5 rounded border border-gray-800 uppercase tracking-widest">Reg</span>
+                      <span className="text-[10px] font-black text-gray-300 uppercase tracking-widest whitespace-nowrap">
+                        {prog.caughtNormal}/{prog.totalNormal}
+                      </span>
+                      <div className="w-16 bg-gray-800 h-2.5 border border-gray-900 rounded overflow-hidden">
+                        <div style={{ width: `${pctNormal}%` }} className="bg-emerald-400 h-full transition-all" />
+                      </div>
+                      <span className="text-[9px] font-black text-white w-6 text-right">{pctNormal}%</span>
                     </div>
-                    <span className="text-[9px] font-black text-white w-6 text-right">{pctNormal}%</span>
-                  </div>
+                  )}
 
-                  {/* BARRA SHINY (Se ativado na config) */}
+                  {/* BARRA SHINY (Se ativado na config e existirem shinies) */}
                   {s.include_shiny && prog.totalShiny > 0 && (
                     <div className="bg-gray-950 border-2 border-gray-950 p-1.5 rounded-xl flex items-center gap-2 shadow-inner min-w-[210px] justify-between border-dashed border-yellow-600/30">
                       <span className="text-[8px] text-yellow-400 bg-gray-900 px-1.5 py-0.5 rounded border border-gray-800 flex items-center justify-center">
@@ -193,6 +194,7 @@ export default function OrganizerList({ onSelect, onCreateNew }: Props) {
                   )}
                 </div>
 
+                {/* BOTÕES DE AÇÃO */}
                 <div className="flex items-center justify-end gap-2 shrink-0">
                   <button onClick={() => onSelect(s.id)} className="p-3 bg-gray-950 border-2 border-gray-800 rounded-xl text-gray-400 hover:text-[#00E5FF] hover:border-[#00E5FF] transition-all shadow-inner group-hover:bg-gray-900 h-full">
                     <ChevronRight size={20} strokeWidth={3} />

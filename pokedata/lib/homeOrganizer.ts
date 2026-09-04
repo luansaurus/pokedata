@@ -9,12 +9,14 @@ const EXCLUDED_FORM_KEYWORDS = [
 
 export type OrganizationType = "game" | "national";
 
+// ADICIONADO 'onlyShiny'
 export interface OrganizerSettings {
   organizationType: OrganizationType;
   gameId?: number | null;
   gameGroupId?: number | null;
-  selectedPokedexIds?: string[] | null; // <-- NOVA PROPRIEDADE: Array com IDs de Pokédex específicas
+  selectedPokedexIds?: string[] | null; 
   includeShiny: boolean;
+  onlyShiny?: boolean;
   includeForms: boolean;
   includeGender: boolean;
 }
@@ -52,7 +54,7 @@ function chunk<T>(arr: T[], size: number): T[][] {
   return out;
 }
 
-// 1. Lista base de pokémon, ordenada e agora filtrada por Pokédex específicas
+// 1. Lista base de pokémon, ordenada e filtrada por Pokédex específicas
 async function fetchBasePokemonList(settings: OrganizerSettings): Promise<PokemonRow[]> {
   if (settings.organizationType === "national") {
     let allData: PokemonRow[] = [];
@@ -81,7 +83,6 @@ async function fetchBasePokemonList(settings: OrganizerSettings): Promise<Pokemo
 
   let versionGroupNames: string[] = [];
 
-  // Se o usuário não filtrou Pokédex específicas, mapeamos o grupo inteiro do jogo normalmente
   if (!settings.selectedPokedexIds || settings.selectedPokedexIds.length === 0) {
     if (settings.gameGroupId) {
       const { data: group, error } = await supabase
@@ -104,7 +105,6 @@ async function fetchBasePokemonList(settings: OrganizerSettings): Promise<Pokemo
 
   let pokedexIds: string[] = settings.selectedPokedexIds ?? [];
 
-  // Caso precise resolver os IDs das Pokédexes pelo grupo de jogos automaticamente (Fluxo Padrão)
   if (pokedexIds.length === 0 && versionGroupNames.length > 0) {
     const { data: pokedexes, error: pdxError } = await supabase
       .from("game_pokedexes")
@@ -123,7 +123,6 @@ async function fetchBasePokemonList(settings: OrganizerSettings): Promise<Pokemo
 
   if (pokedexIds.length === 0) return [];
 
-  // Busca os monstrinhos vinculados estritamente às Pokédexes resolvidas/selecionadas
   const { data: entries, error: entriesError } = await supabase
     .from("game_pokedex_pokemon")
     .select("pokedex_id, pokemon_id, entry_number")
@@ -141,7 +140,6 @@ async function fetchBasePokemonList(settings: OrganizerSettings): Promise<Pokemo
   const orderedPokemonIds: number[] = [];
   const seen = new Set<number>();
   
-  // Mantém a ordenação sequencial baseada no ID da Pokédex
   for (const pId of pokedexIds) {
     const list = (entriesByPokedex.get(pId) ?? []).sort(
       (a, b) => (a.entry_number ?? 0) - (b.entry_number ?? 0)
@@ -237,14 +235,20 @@ export async function generateBoxLayout(settings: OrganizerSettings): Promise<Ge
 
   chunks.forEach((chunkList, idx) => {
     const label = chunks.length > 1 ? ` ${idx + 1}` : "";
-    boxes.push({
-      boxNumber: boxNumber++,
-      boxName: `BOX${label}`,
-      isShiny: false,
-      isGender: false,
-      slots: padSlots(chunkList.map((p) => toSlot(p))),
-    });
-    if (settings.includeShiny) {
+    
+    // GERA A CAIXA NORMAL (Só se NÃO estiver no modo 'onlyShiny')
+    if (!settings.onlyShiny) {
+      boxes.push({
+        boxNumber: boxNumber++,
+        boxName: `BOX${label}`,
+        isShiny: false,
+        isGender: false,
+        slots: padSlots(chunkList.map((p) => toSlot(p))),
+      });
+    }
+
+    // GERA A CAIXA SHINY (Se estiver no modo 'includeShiny' ou 'onlyShiny')
+    if (settings.includeShiny || settings.onlyShiny) {
       boxes.push({
         boxNumber: boxNumber++,
         boxName: `BOX${label} - SHINY`,
@@ -258,16 +262,21 @@ export async function generateBoxLayout(settings: OrganizerSettings): Promise<Ge
   if (settings.includeGender) {
     const genderList = fullList.filter((p) => p.has_gender_differences);
     const genderChunks = chunk(genderList, BOX_SIZE);
+    
     genderChunks.forEach((chunkList, idx) => {
       const label = genderChunks.length > 1 ? ` ${idx + 1}` : "";
-      boxes.push({
-        boxNumber: boxNumber++,
-        boxName: `BOX FÊMEAS${label}`,
-        isShiny: false,
-        isGender: true,
-        slots: padSlots(chunkList.map((p) => toSlot(p, "female"))),
-      });
-      if (settings.includeShiny) {
+      
+      if (!settings.onlyShiny) {
+        boxes.push({
+          boxNumber: boxNumber++,
+          boxName: `BOX FÊMEAS${label}`,
+          isShiny: false,
+          isGender: true,
+          slots: padSlots(chunkList.map((p) => toSlot(p, "female"))),
+        });
+      }
+
+      if (settings.includeShiny || settings.onlyShiny) {
         boxes.push({
           boxNumber: boxNumber++,
           boxName: `BOX FÊMEAS${label} - SHINY`,
@@ -316,8 +325,6 @@ export async function fetchGameOptions(): Promise<GameOption[]> {
   return [...gameOptions, ...groupOptions];
 }
 
-// NOVA FUNÇÃO: Busca as sub-pokedexes disponíveis para o formato selecionado (Base, DLC1, DLC2...)
-// NOVA FUNÇÃO: Busca as sub-pokedexes disponíveis baseando-se estritamente na coluna 'name' do banco
 export async function fetchPokedexOptions(gameOpt: GameOption): Promise<{ id: string; name: string }[]> {
   let groups: string[] = [];
 
@@ -330,7 +337,6 @@ export async function fetchPokedexOptions(gameOpt: GameOption): Promise<{ id: st
 
   if (groups.length === 0) return [];
 
-  // Busca as sub-caixas trazendo a coluna 'name' diretamente do banco de dados
   const { data, error } = await supabase
     .from("game_pokedexes")
     .select("id, name") 
@@ -339,28 +345,20 @@ export async function fetchPokedexOptions(gameOpt: GameOption): Promise<{ id: st
 
   if (error) throw error;
   
-  // Dicionário mapeando estritamente os nomes de strings guardados na coluna "name" do seu banco
   const dbNamesMapping: Record<string, string> = {
-    // Kanto & Johto
     "kanto": "Kanto",
     "original-johto": "Johto (Original)",
     "updated-johto": "Johto (Updated)",
     "letsgo-kanto": "Kanto (Let's Go)",
-    
-    // Hoenn & Sinnoh
     "hoenn": "Hoenn (Original)",
     "updated-hoenn": "Hoenn (Updated)",
     "original-sinnoh": "Sinnoh (Original)",
     "extended-sinnoh": "Sinnoh (Platinum Extended)",
-    
-    // Unova & Kalos
     "original-unova": "Unova (Original)",
     "updated-unova": "Unova (B2W2)",
     "kalos-central": "Kalos Central",
     "kalos-coastal": "Kalos Coastal",
     "kalos-mountain": "Kalos Mountain",
-    
-    // Alola
     "original-alola": "Alola (Original)",
     "original-melemele": "Melemele Island",
     "original-akala": "Akala Island",
@@ -371,19 +369,13 @@ export async function fetchPokedexOptions(gameOpt: GameOption): Promise<{ id: st
     "updated-akala": "Akala Island (Ultra)",
     "updated-ulaula": "Ula'ula Island (Ultra)",
     "updated-poni": "Poni Island (Ultra)",
-    
-    // Galar & Hisui
     "galar": "Galar",
     "isle-of-armor": "Isle of Armor (DLC)",
     "crown-tundra": "Crown Tundra (DLC)",
     "hisui": "Hisui",
-    
-    // Scarlet / Violet (Paldea)
     "paldea": "Paldea (Base)",
     "kitakami": "Kitakami (The Teal Mask)",
     "blueberry": "Blueberry Academy (The Indigo Disk)",
-    
-    // Legends: Z-A
     "lumiose-city": "Lumiose City",
     "hyperspace": "Hyperspace Dex"
   };
@@ -391,7 +383,6 @@ export async function fetchPokedexOptions(gameOpt: GameOption): Promise<{ id: st
   return (data ?? []).map(p => {
     const rawDbName = String(p.name || "").toLowerCase().trim();
     
-    // Tenta encontrar no dicionário, se for um nome novo ou não mapeado, limpa os traços e capitaliza
     const friendlyName = dbNamesMapping[rawDbName] || 
       rawDbName.replace(/-/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase());
 
@@ -415,7 +406,8 @@ export async function createOrganizerSettings(
       organization_type: settings.organizationType,
       game_id: settings.gameId ?? null,
       game_group_id: settings.gameGroupId ?? null,
-      include_shiny: settings.includeShiny,
+      // Se foi marcado "both" (includeShiny) ou "only" (onlyShiny), dizemos ao banco que a caixa contém shinies
+      include_shiny: settings.includeShiny || settings.onlyShiny, 
       include_forms: settings.includeForms,
       include_gender: settings.includeGender,
       label,

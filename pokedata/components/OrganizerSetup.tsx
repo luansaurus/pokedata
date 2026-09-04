@@ -6,11 +6,11 @@ import {
   generateBoxLayout,
   createOrganizerSettings,
   persistGeneratedBoxes,
-  fetchPokedexOptions, // Novo método importado da lib
+  fetchPokedexOptions,
   type GameOption,
   type OrganizerSettings,
 } from "../lib/homeOrganizer";
-import { Loader2, Settings2, CheckSquare, Square } from "lucide-react";
+import { Loader2, Settings2, CheckSquare, Square, Sparkles } from "lucide-react";
 
 export default function OrganizerSetup({ onDone }: { onDone: () => void }) {
   const { profile } = useUser();
@@ -23,7 +23,9 @@ export default function OrganizerSetup({ onDone }: { onDone: () => void }) {
   const [selectedPeds, setSelectedPeds] = useState<string[]>([]);
   const [loadingPokedexes, setLoadingPokedexes] = useState(false);
 
-  const [includeShiny, setIncludeShiny] = useState(false);
+  // NOVO: Controle triplo do Modo Shiny
+  const [shinyMode, setShinyMode] = useState<"none" | "both" | "only">("none");
+
   const [includeForms, setIncludeForms] = useState(false);
   const [includeGender, setIncludeGender] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -71,16 +73,20 @@ export default function OrganizerSetup({ onDone }: { onDone: () => void }) {
         organizationType: mode,
         gameId: mode === "game" && selectedGame?.type === "game" ? selectedGame.id : null,
         gameGroupId: mode === "game" && selectedGame?.type === "group" ? selectedGame.id : null,
-        selectedPokedexIds: mode === "game" ? selectedPeds : null, // <-- Enviando os IDs selecionados
-        includeShiny,
+        selectedPokedexIds: mode === "game" ? selectedPeds : null, 
+        includeShiny: shinyMode === "both",
+        onlyShiny: shinyMode === "only",
         includeForms,
         includeGender,
       };
 
-      // Cria um rótulo personalizado informando se é parcial
+      // Cria um rótulo personalizado informando se é parcial ou somente Shiny
       let label = mode === "national" ? "Pokédex Nacional" : selectedGame?.label ?? "Jogo";
       if (mode === "game" && pokedexOptions.length > 1 && selectedPeds.length < pokedexOptions.length) {
         label += " (Customizada)";
+      }
+      if (shinyMode === "only") {
+        label += " (Somente Shiny)";
       }
 
       const settingsId = await createOrganizerSettings(profile.id, settings, label);
@@ -149,7 +155,7 @@ export default function OrganizerSetup({ onDone }: { onDone: () => void }) {
             </div>
           </div>
 
-          {/* CAIXA DE POKÉDEXES DISPONÍVEIS (SÓ EXIBE SE HOUVER MAIS DE UMA POKÉDEX) */}
+          {/* CAIXA DE POKÉDEXES DISPONÍVEIS */}
           {loadingPokedexes && (
             <div className="flex items-center gap-2 text-gray-500 text-xs font-black uppercase pl-1 py-2">
               <Loader2 size={16} className="animate-spin text-[#00E5FF]" /> Carregando divisões da Pokédex...
@@ -189,24 +195,50 @@ export default function OrganizerSetup({ onDone }: { onDone: () => void }) {
         </div>
       )}
 
-      {/* REGRAS ADICIONAIS DA BOX */}
-      <div className="bg-gray-950 border-4 border-gray-900 rounded-2xl p-5 space-y-4 shadow-inner">
-        <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest block border-b-2 border-gray-800 pb-2 mb-4">Regras da Box</label>
+      {/* REGRAS DA BOX REFORMULADAS */}
+      <div className="bg-gray-950 border-4 border-gray-900 rounded-2xl p-5 space-y-6 shadow-inner">
         
-        <label className="flex items-center gap-4 text-white font-black text-xs sm:text-sm uppercase tracking-widest cursor-pointer hover:text-[#00E5FF] transition-colors">
-          <input type="checkbox" checked={includeShiny} onChange={(e) => setIncludeShiny(e.target.checked)} className="accent-[#00E5FF] w-6 h-6 border-2 border-gray-950 cursor-pointer shrink-0" />
-          <span className="leading-tight">Incluir boxes Shiny <span className="text-[9px] text-gray-500 block sm:inline normal-case tracking-normal">(Gera pares de Box Normal/Shiny)</span></span>
-        </label>
-        
-        <label className="flex items-center gap-4 text-white font-black text-xs sm:text-sm uppercase tracking-widest cursor-pointer hover:text-[#00E5FF] transition-colors">
-          <input type="checkbox" checked={includeForms} onChange={(e) => setIncludeForms(e.target.checked)} className="accent-[#00E5FF] w-6 h-6 border-2 border-gray-950 cursor-pointer shrink-0" />
-          <span className="leading-tight">Incluir Formas Alternativas <span className="text-[9px] text-gray-500 block sm:inline normal-case tracking-normal">(Regionais, Rotom, Deoxys...)</span></span>
-        </label>
-        
-        <label className="flex items-center gap-4 text-white font-black text-xs sm:text-sm uppercase tracking-widest cursor-pointer hover:text-[#00E5FF] transition-colors">
-          <input type="checkbox" checked={includeGender} onChange={(e) => setIncludeGender(e.target.checked)} className="accent-[#00E5FF] w-6 h-6 border-2 border-gray-950 cursor-pointer shrink-0" />
-          <span className="leading-tight">Incluir Dimorfismo <span className="text-[9px] text-gray-500 block sm:inline normal-case tracking-normal">(Box separada p/ fêmeas com diferenças)</span></span>
-        </label>
+        {/* SELEÇÃO DO TIPO DE SHINY */}
+        <div className="space-y-3">
+          <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest block border-b-2 border-gray-800 pb-2">Variantes Brilhantes (Shiny)</label>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <button
+              onClick={() => setShinyMode("none")}
+              className={`flex-1 py-3 rounded-xl border-2 font-black uppercase tracking-widest text-[10px] transition-all shadow-neo active:translate-y-1 active:shadow-none
+                ${shinyMode === "none" ? "bg-gray-700 border-gray-950 text-white" : "bg-gray-900 border-gray-800 text-gray-500 hover:text-gray-300"}`}
+            >
+              Só Normal
+            </button>
+            <button
+              onClick={() => setShinyMode("both")}
+              className={`flex-1 py-3 rounded-xl border-2 font-black uppercase tracking-widest text-[10px] transition-all shadow-neo active:translate-y-1 active:shadow-none flex items-center justify-center gap-1.5
+                ${shinyMode === "both" ? "bg-[#00E5FF] border-gray-950 text-gray-950" : "bg-gray-900 border-gray-800 text-gray-500 hover:text-[#00E5FF]"}`}
+            >
+              Normal + Shiny
+            </button>
+            <button
+              onClick={() => setShinyMode("only")}
+              className={`flex-1 py-3 rounded-xl border-2 font-black uppercase tracking-widest text-[10px] transition-all shadow-neo active:translate-y-1 active:shadow-none flex items-center justify-center gap-1.5
+                ${shinyMode === "only" ? "bg-yellow-400 border-gray-950 text-gray-950" : "bg-gray-900 border-gray-800 text-gray-500 hover:text-yellow-400"}`}
+            >
+              <Sparkles size={14} /> Só Shiny
+            </button>
+          </div>
+        </div>
+
+        {/* OUTROS FILTROS */}
+        <div className="space-y-4">
+          <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest block border-b-2 border-gray-800 pb-2">Outras Variações</label>
+          <label className="flex items-center gap-4 text-white font-black text-xs sm:text-sm uppercase tracking-widest cursor-pointer hover:text-[#00E5FF] transition-colors">
+            <input type="checkbox" checked={includeForms} onChange={(e) => setIncludeForms(e.target.checked)} className="accent-[#00E5FF] w-6 h-6 border-2 border-gray-950 cursor-pointer shrink-0" />
+            <span className="leading-tight">Incluir Formas Alternativas <span className="text-[9px] text-gray-500 block sm:inline normal-case tracking-normal">(Regionais, Rotom, Deoxys...)</span></span>
+          </label>
+          
+          <label className="flex items-center gap-4 text-white font-black text-xs sm:text-sm uppercase tracking-widest cursor-pointer hover:text-[#00E5FF] transition-colors">
+            <input type="checkbox" checked={includeGender} onChange={(e) => setIncludeGender(e.target.checked)} className="accent-[#00E5FF] w-6 h-6 border-2 border-gray-950 cursor-pointer shrink-0" />
+            <span className="leading-tight">Incluir Dimorfismo <span className="text-[9px] text-gray-500 block sm:inline normal-case tracking-normal">(Box separada p/ fêmeas com diferenças)</span></span>
+          </label>
+        </div>
       </div>
 
       <button
