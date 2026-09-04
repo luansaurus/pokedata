@@ -17,7 +17,9 @@ import {
   BookSearch,
   Crown,
   MoreHorizontal,
-  X
+  X,
+  Library,
+  BarChart2
 } from "lucide-react";
 
 interface HeaderProps {
@@ -46,9 +48,11 @@ export default function Header({ onNavigate }: HeaderProps) {
 
   // Escondidos no menu "Mais" no mobile — no desktop aparecem igual, expandidos
   const secondaryLinks = [
+    { name: "Jogos", path: "/games", icon: <Library size={22} strokeWidth={2.5} className="text-[#00E5FF]" /> },
+    { name: "Relatórios", path: "/reports", icon: <BarChart2 size={22} strokeWidth={2.5} className="text-[#FF0055]" /> },
     { name: "Champions", path: "/champions", icon: <Crown size={22} strokeWidth={2.5} className="text-orange-400" /> },
     { name: "Treinadores", path: "/trainers", icon: <Users size={22} strokeWidth={2.5} className="text-purple-400" /> },
-    { name: "Bolsa", path: "/geral", icon: <Backpack size={22} strokeWidth={2.5} className="text-orange-400" /> },
+    { name: "Bolsa", path: "/geral", icon: <Backpack size={22} strokeWidth={2.5} className="text-yellow-400" /> },
   ];
 
   const isSecondaryActive = secondaryLinks.some((l) => l.path === pathname);
