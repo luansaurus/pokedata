@@ -19,7 +19,8 @@ import {
   MoreHorizontal,
   X,
   Library,
-  BarChart2
+  BarChart2,
+  ChevronDown
 } from "lucide-react";
 
 interface HeaderProps {
@@ -46,7 +47,7 @@ export default function Header({ onNavigate }: HeaderProps) {
     { name: "Caixas", path: "/home-organizer", icon: <Archive size={22} strokeWidth={2.5} className="text-emerald-400" /> },
   ];
 
-  // Escondidos no menu "Mais" no mobile — no desktop aparecem igual, expandidos
+  // Escondidos no menu "Mais" (Mobile e Desktop)
   const secondaryLinks = [
     { name: "Jogos", path: "/games", icon: <Library size={22} strokeWidth={2.5} className="text-[#00E5FF]" /> },
     { name: "Relatórios", path: "/reports", icon: <BarChart2 size={22} strokeWidth={2.5} className="text-[#FF0055]" /> },
@@ -127,6 +128,7 @@ export default function Header({ onNavigate }: HeaderProps) {
 
         {/* NAVEGAÇÃO PRINCIPAL */}
         <nav className="fixed md:static bottom-0 left-0 right-0 bg-gray-900 md:bg-transparent border-t-4 md:border-t-0 border-gray-950 p-2 md:p-0 flex justify-around md:justify-end md:gap-2 z-50">
+          
           {primaryLinks.map((item) => (
             <Link
               key={item.name}
@@ -145,7 +147,9 @@ export default function Header({ onNavigate }: HeaderProps) {
             </Link>
           ))}
 
-          {/* MOBILE: BOTÃO "MAIS" — abre o sheet com os links secundários */}
+          {/* ============================================================== */}
+          {/* BOTÃO "MAIS" — MOBILE */}
+          {/* ============================================================== */}
           <button
             onClick={() => setIsMoreOpen(true)}
             className={`md:hidden flex flex-col items-center justify-center gap-1 px-2 sm:px-3 py-2 rounded-xl transition-all min-w-[56px] sm:min-w-[64px] ${
@@ -158,22 +162,50 @@ export default function Header({ onNavigate }: HeaderProps) {
             <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-wider mt-0.5">Mais</span>
           </button>
 
-          {/* DESKTOP: links secundários aparecem expandidos, igual antes */}
-          {secondaryLinks.map((item) => (
-            <Link
-              key={item.name}
-              href={item.path}
-              onClick={(e) => handleLinkClick(e, item.path)}
-              className={`hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl transition-all ${
-                pathname === item.path
+          {/* ============================================================== */}
+          {/* BOTÃO "MAIS" COM DROPDOWN — DESKTOP */}
+          {/* ============================================================== */}
+          <div className="hidden md:flex relative">
+            <button
+              onClick={() => setIsMoreOpen(!isMoreOpen)}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl transition-all active:translate-y-0.5 ${
+                isSecondaryActive
                   ? "bg-gray-800 border-2 border-gray-950 shadow-neo text-white"
                   : "text-gray-400 hover:text-white hover:bg-gray-800/50 border-2 border-transparent"
               }`}
             >
-              <div className="flex items-center justify-center">{item.icon}</div>
-              <span className="text-xs font-black uppercase tracking-wider">{item.name}</span>
-            </Link>
-          ))}
+              <MoreHorizontal size={18} strokeWidth={3} />
+              <span className="text-xs font-black uppercase tracking-wider">Mais</span>
+              <ChevronDown size={14} strokeWidth={3} className={`transition-transform duration-300 ${isMoreOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {/* OVERLAY INVISÍVEL P/ FECHAR NO CLICK FORA (Apenas no Desktop) */}
+            {isMoreOpen && (
+              <div className="fixed inset-0 z-40 hidden md:block" onClick={() => setIsMoreOpen(false)} />
+            )}
+
+            {/* DROPDOWN MENU */}
+            {isMoreOpen && (
+              <div className="absolute top-full right-0 mt-3 w-52 bg-gray-900 border-4 border-gray-950 rounded-2xl shadow-neo flex flex-col p-2 gap-1 animate-slide-down z-50">
+                {secondaryLinks.map((item) => (
+                  <Link
+                    key={item.name}
+                    href={item.path}
+                    onClick={(e) => handleLinkClick(e, item.path)}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl border-2 transition-all ${
+                      pathname === item.path
+                        ? "bg-gray-800 border-[#00E5FF] text-white shadow-inner"
+                        : "border-transparent text-gray-400 hover:text-white hover:bg-gray-800 hover:border-gray-700"
+                    }`}
+                  >
+                    <div className="w-6 flex justify-center">{item.icon}</div>
+                    <span className="text-[10px] font-black uppercase tracking-wider">{item.name}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+          {/* ============================================================== */}
 
           {/* BOTÃO DE ADMIN - DESKTOP */}
           {profileAny?.is_admin && (
@@ -196,7 +228,9 @@ export default function Header({ onNavigate }: HeaderProps) {
         </nav>
       </div>
 
+      {/* ============================================================== */}
       {/* SHEET "MAIS" — MOBILE ONLY */}
+      {/* ============================================================== */}
       {isMoreOpen && (
         <div className="fixed inset-0 z-[60] md:hidden">
           <div className="absolute inset-0 bg-gray-950/80 backdrop-blur-sm animate-fade-in" onClick={() => setIsMoreOpen(false)} />
@@ -217,7 +251,7 @@ export default function Header({ onNavigate }: HeaderProps) {
                   key={item.name}
                   href={item.path}
                   onClick={(e) => handleLinkClick(e, item.path)}
-                  className={`flex flex-col items-center gap-2 p-4 rounded-2xl border-2 transition-all ${
+                  className={`flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border-2 transition-all ${
                     pathname === item.path
                       ? "bg-gray-800 border-[#00E5FF] shadow-neo text-white"
                       : "bg-gray-800 border-gray-950 text-gray-400 hover:text-white hover:border-gray-700"
