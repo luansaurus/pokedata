@@ -16,6 +16,9 @@ export default function DashboardPage() {
   const [favoriteName, setFavoriteName] = useState("Nenhum");
   const [themeColor, setThemeColor] = useState("#3B82F6");
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<{ id: number; name: string; sprite_default: string; is_default: boolean; form_name: string | null }[]>([]);
+  const [showSearchDropdown, setShowSearchDropdown] = useState(false);
+  const [searchLoading, setSearchLoading] = useState(false);
 
   // Estados para o Pokémon Aleatório
   const [randomForms, setRandomForms] = useState<any[]>([]);
@@ -96,10 +99,61 @@ export default function DashboardPage() {
     fetchDashboardStats();
   }, [router]);
 
+  // Adicione essa função auxiliar antes do componente (ou dentro dele, tanto faz):
+const isValidSearchForm = (isDefault: boolean, formName: string | null) => {
+  if (isDefault) return true;
+  if (!formName) return true;
+  if (/gmax|gigantamax/i.test(formName)) return false;
+  const invalidCosmetics = /cap|cosplay|starter|totem|star|belle|phd|libre|spiky|partner|resolute|pirouette/i;
+  if (invalidCosmetics.test(formName)) return false;
+  return /mega|alola|galar|hisui|paldea/i.test(formName);
+};
+
+// Troque o useEffect inteiro por este:
+useEffect(() => {
+  if (searchQuery.trim().length < 3) {
+    setSearchResults([]);
+    return;
+  }
+
+  const timer = setTimeout(async () => {
+    setSearchLoading(true);
+    const q = searchQuery.trim().toLowerCase();
+
+    const isNumeric = /^\d+$/.test(q);
+    let query = supabase
+      .from("pokemon")
+      .select("id, name, sprite_default, is_default, form_name")
+      .limit(30); // busca mais que o necessário, pois vamos filtrar depois
+
+    if (isNumeric) {
+      query = query.eq("id", Number(q));
+    } else {
+      query = query.ilike("name", `%${q}%`).order("id", { ascending: true });
+    }
+
+    const { data } = await query;
+    const filtered = (data ?? []).filter((p: any) => isValidSearchForm(p.is_default, p.form_name));
+    setSearchResults(filtered.slice(0, 10));
+    setSearchLoading(false);
+  }, 250);
+
+  return () => clearTimeout(timer);
+}, [searchQuery]);
+
   const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) router.push(`/pokedata/${searchQuery.trim().toLowerCase()}`);
-  };
+  e.preventDefault();
+  if (searchQuery.trim()) {
+    router.push(`/pokedata/${searchQuery.trim().toLowerCase().replace(/\s+/g, "-")}`);
+    setShowSearchDropdown(false);
+  }
+};
+
+const handleSelectResult = (name: string) => {
+  setShowSearchDropdown(false);
+  setSearchQuery("");
+  router.push(`/pokedata/${name}`);
+};
 
   if (loading) {
     return (
@@ -118,26 +172,55 @@ export default function DashboardPage() {
       <main className="max-w-5xl mx-auto px-4 py-6 pokedex-paper rounded-3xl border-4 border-gray-950 shadow-neo">
         
         {/* BARRA DE PESQUISA */}
-        <div className="mb-8 bg-gray-800 p-6 rounded-2xl border-4 border-gray-950 shadow-neo">
-          <h2 className="text-lg font-black text-white mb-4 uppercase tracking-widest flex items-center gap-2">
-            <Search className="text-poke-yellow" /> Pesquisa de Espécie
-          </h2>
-          <form onSubmit={handleSearch} className="relative flex gap-3">
-            <input 
-              type="text"
-              placeholder="DIGITE O NOME OU NÚMERO..."
-              className="w-full px-6 py-4 bg-gray-950 border-4 border-gray-950 rounded-xl text-white outline-none focus:border-[#00E5FF] transition-all font-black uppercase tracking-widest shadow-inner"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            <button 
-              type="submit"
-              className="px-8 bg-poke-red hover:bg-red-600 text-white font-black uppercase tracking-wider rounded-xl transition-transform active:translate-y-1 active:shadow-none shadow-neo border-4 border-gray-950"
-            >
-              Buscar
-            </button>
-          </form>
+<div className="mb-8 bg-gray-800 p-6 rounded-2xl border-4 border-gray-950 shadow-neo relative z-40">
+  <h2 className="text-lg font-black text-white mb-4 uppercase tracking-widest flex items-center gap-2">
+    <Search className="text-poke-yellow" /> Pesquisa de Espécie
+  </h2>
+  <form onSubmit={handleSearch} className="relative flex gap-3">
+    <div className="relative flex-1">
+      <input
+        type="text"
+        placeholder="DIGITE O NOME OU NÚMERO..."
+        className="w-full px-6 py-4 bg-gray-950 border-4 border-gray-950 rounded-xl text-white outline-none focus:border-[#00E5FF] transition-all font-black uppercase tracking-widest shadow-inner"
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
+        onFocus={() => setShowSearchDropdown(true)}
+        onBlur={() => setTimeout(() => setShowSearchDropdown(false), 200)}
+      />
+
+      {showSearchDropdown && searchQuery.trim().length >= 3 && (
+        <div className="absolute top-full left-0 mt-2 w-full bg-gray-900 border-4 border-gray-950 rounded-2xl shadow-neo max-h-72 overflow-y-auto custom-scrollbar z-50">
+          {searchLoading ? (
+            <div className="flex items-center justify-center py-6">
+              <Loader2 size={20} className="animate-spin text-[#00E5FF]" />
+            </div>
+          ) : searchResults.length > 0 ? (
+            searchResults.map((p) => (
+              <button
+                key={p.id}
+                onMouseDown={(e) => { e.preventDefault(); handleSelectResult(p.name); }}
+                className="w-full text-left px-4 py-3 hover:bg-gray-700 flex items-center gap-3 border-b-2 border-gray-800 last:border-0"
+              >
+                <img src={p.sprite_default} alt={p.name} className="w-8 h-8 object-contain rendering-pixelated" />
+                <span className="font-black uppercase tracking-wider text-sm text-white flex-1">{p.name.replace(/-/g, " ")}</span>
+                <span className="text-xs text-gray-400 font-pixel">#{String(p.id).padStart(4, '0')}</span>
+              </button>
+            ))
+          ) : (
+            <div className="px-4 py-4 text-center text-gray-500 text-xs font-bold uppercase">Nenhum pokémon encontrado.</div>
+          )}
         </div>
+      )}
+    </div>
+
+    <button
+      type="submit"
+      className="px-8 bg-poke-red hover:bg-red-600 text-white font-black uppercase tracking-wider rounded-xl transition-transform active:translate-y-1 active:shadow-none shadow-neo border-4 border-gray-950"
+    >
+      Buscar
+    </button>
+  </form>
+</div>
 
         {/* CARDS DE ESTATÍSTICA E LINKS (Grid principal) */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 items-stretch">
