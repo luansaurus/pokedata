@@ -12,7 +12,7 @@ import {
   Settings,
   LogOut,
   User,
-  Users,
+  Map,
   Gamepad2,
   BookSearch,
   Crown,
@@ -52,7 +52,7 @@ export default function Header({ onNavigate }: HeaderProps) {
     { name: "Jogos", path: "/games", icon: <Library size={22} strokeWidth={2.5} className="text-[#00E5FF]" /> },
     { name: "Relatórios", path: "/reports", icon: <BarChart2 size={22} strokeWidth={2.5} className="text-[#FF0055]" /> },
     { name: "Champions", path: "/champions", icon: <Crown size={22} strokeWidth={2.5} className="text-orange-400" /> },
-    { name: "Treinadores", path: "/trainers", icon: <Users size={22} strokeWidth={2.5} className="text-purple-400" /> },
+    { name: "Playthrough", path: "/playthrough", icon: <Map size={22} strokeWidth={2.5} className="text-purple-400" /> },
     { name: "Bolsa", path: "/geral", icon: <Backpack size={22} strokeWidth={2.5} className="text-yellow-400" /> },
   ];
 
