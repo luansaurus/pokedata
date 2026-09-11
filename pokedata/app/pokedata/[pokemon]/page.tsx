@@ -3,7 +3,8 @@
 import { useEffect, useState, use } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Header from "../../../components/Header";
-import { supabase } from "../../../lib/supabase";import { Loader2, AlertCircle, Search, ChevronLeft, ChevronRight, Crown, Star, Sparkles, Volume2 } from "lucide-react";
+import { supabase } from "../../../lib/supabase";
+import { Loader2, AlertCircle, Search, ChevronLeft, ChevronRight, Crown, Star, Sparkles, Volume2 } from "lucide-react";
 
 import PokemonOverview from "../../../components/pokemon/PokemonOverview";
 import PokemonMoves from "../../../components/pokemon/PokemonMoves";
@@ -17,6 +18,11 @@ export default function PokemonDetailPage({ params }: { params: Promise<{ pokemo
   const router = useRouter();
   const searchParams = useSearchParams();
   const { pokemon: initialPokemonQuery } = use(params);
+  
+  const hideHeader = searchParams.get("hideHeader") === "true";
+  
+  // NOVA VARIÁVEL: Pega o nome do jogo caso venha do Playthrough Modal
+  const lockedGame = searchParams.get("game");
   
   const [currentPokemon, setCurrentPokemon] = useState(initialPokemonQuery);
   const [data, setData] = useState<any>(null);
@@ -34,7 +40,6 @@ export default function PokemonDetailPage({ params }: { params: Promise<{ pokemo
   const [isFetching, setIsFetching] = useState(false); 
   const [error, setError] = useState(false);
   
-  // A cadeia evolutiva agora vive nas abas inferiores
   const [activeTab, setActiveTab] = useState<"evolutions" | "moves" | "encounters">("evolutions");
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -47,20 +52,29 @@ export default function PokemonDetailPage({ params }: { params: Promise<{ pokemo
 
   const handleTabChange = (tab: "evolutions" | "moves" | "encounters", gameApiName?: string) => {
     setActiveTab(tab);
-    const gameQuery = gameApiName ? `&game=${gameApiName}` : "";
-    window.history.replaceState(null, '', `?tab=${tab}${gameQuery}`);
+    // Preserva o lockedGame na URL se ele existir ao trocar de aba
+    const lockedQuery = lockedGame ? `&game=${lockedGame}` : "";
+    const gameQuery = gameApiName ? `&game=${gameApiName}` : lockedQuery;
+    
+    // Se a mini-tela estiver ativa, preserva o hideHeader
+    const headerQuery = hideHeader ? `&hideHeader=true` : "";
+    
+    window.history.replaceState(null, '', `?tab=${tab}${gameQuery}${headerQuery}`);
   };
 
-const changePokemonSilently = (newPokemonName: string) => {
-  window.history.pushState(null, '', `/pokedata/${newPokemonName}?tab=${activeTab}`);
-  setCurrentPokemon(newPokemonName);
-  window.scrollTo({ top: 0, behavior: "smooth" });
-};
+  const changePokemonSilently = (newPokemonName: string) => {
+    const lockedQuery = lockedGame ? `&game=${lockedGame}` : "";
+    const headerQuery = hideHeader ? `&hideHeader=true` : "";
+    window.history.pushState(null, '', `/pokedata/${newPokemonName}?tab=${activeTab}${lockedQuery}${headerQuery}`);
+    setCurrentPokemon(newPokemonName);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  
   const playCry = () => {
-  if (!dbPokemon?.cry_url) return;
-  const audio = new Audio(dbPokemon.cry_url);
-  audio.play().catch(() => {});
-};
+    if (!dbPokemon?.cry_url) return;
+    const audio = new Audio(dbPokemon.cry_url);
+    audio.play().catch(() => {});
+  };
 
   useEffect(() => {
     const fetchPokemonDetails = async () => {
@@ -109,8 +123,6 @@ const changePokemonSilently = (newPokemonName: string) => {
             } catch (e) { console.error(e); }
           }
           setData(pokeJson);
-
-
           
           const { data: relatedForms } = await supabase.from("pokemon").select("name, form_name, is_default").or(`id.eq.${speciesId},base_species_id.eq.${speciesId}`).order("id");
           if (relatedForms) {
@@ -187,40 +199,43 @@ const changePokemonSilently = (newPokemonName: string) => {
 
   return (
     <div className="min-h-screen bg-poke-darker text-white pb-20 font-sans">
-      <Header />
       
-      <div className="max-w-6xl mx-auto px-4 mt-6 relative z-40">
-        <div className="relative max-w-sm">
-            <Search className="absolute left-4 top-3.5 text-gray-400" size={18} />
-            <input 
-              type="text" placeholder="Buscar Pokémon..."
-              className="w-full bg-gray-900 border-4 border-gray-950 text-white rounded-2xl pl-12 pr-4 py-2.5 focus:outline-none focus:border-poke-blue shadow-neo transition-all font-bold text-sm"
-              value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setShowDropdown(true); }}
-              onFocus={() => setShowDropdown(true)} onBlur={() => setTimeout(() => setShowDropdown(false), 200)} 
-            />
-        </div>
-        {showDropdown && searchQuery.length >= 3 && (
-          <div className="absolute top-full left-4 mt-2 w-full max-w-sm bg-gray-800 border-4 border-gray-950 rounded-2xl shadow-neo max-h-64 overflow-y-auto custom-scrollbar">
-            {allPokemon.filter(p => p.name.includes(searchQuery.toLowerCase())).slice(0, 10).map(p => (
-              <button 
-                key={p.id} 
-                onMouseDown={(e) => { 
-                  e.preventDefault(); 
-                  setShowDropdown(false); 
-                  setSearchQuery(""); 
-                  router.push(`/pokedata/${p.name}`); 
-                }}
-                className="w-full text-left px-4 py-3 hover:bg-gray-700 flex items-center justify-between border-b-2 border-gray-900 last:border-0"
-              >
-                <span className="font-black uppercase tracking-wider text-sm">{p.name.replace("-", " ")}</span>
-                <span className="text-xs text-gray-400 font-pixel">#{String(p.id).padStart(4, '0')}</span>
-              </button>
-            ))}
+      {!hideHeader && <Header />}
+      
+      {!hideHeader && (
+        <div className="max-w-6xl mx-auto px-4 mt-6 relative z-40">
+          <div className="relative max-w-sm">
+              <Search className="absolute left-4 top-3.5 text-gray-400" size={18} />
+              <input 
+                type="text" placeholder="Buscar Pokémon..."
+                className="w-full bg-gray-900 border-4 border-gray-950 text-white rounded-2xl pl-12 pr-4 py-2.5 focus:outline-none focus:border-poke-blue shadow-neo transition-all font-bold text-sm"
+                value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setShowDropdown(true); }}
+                onFocus={() => setShowDropdown(true)} onBlur={() => setTimeout(() => setShowDropdown(false), 200)} 
+              />
           </div>
+          {showDropdown && searchQuery.length >= 3 && (
+            <div className="absolute top-full left-4 mt-2 w-full max-w-sm bg-gray-800 border-4 border-gray-950 rounded-2xl shadow-neo max-h-64 overflow-y-auto custom-scrollbar">
+              {allPokemon.filter(p => p.name.includes(searchQuery.toLowerCase())).slice(0, 10).map(p => (
+                <button 
+                  key={p.id} 
+                  onMouseDown={(e) => { 
+                    e.preventDefault(); 
+                    setShowDropdown(false); 
+                    setSearchQuery(""); 
+                    router.push(`/pokedata/${p.name}`); 
+                  }}
+                  className="w-full text-left px-4 py-3 hover:bg-gray-700 flex items-center justify-between border-b-2 border-gray-900 last:border-0"
+                >
+                  <span className="font-black uppercase tracking-wider text-sm">{p.name.replace("-", " ")}</span>
+                  <span className="text-xs text-gray-400 font-pixel">#{String(p.id).padStart(4, '0')}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       )}
-      </div>
 
-      <main className="max-w-6xl mx-auto px-4 py-6">
+      <main className={`max-w-6xl mx-auto px-4 ${hideHeader ? 'py-2' : 'py-6'}`}>
         {loading ? (
           <div className="flex justify-center py-40"><Loader2 className="w-16 h-16 text-poke-red animate-spin" /></div>
         ) : error ? (
@@ -231,10 +246,8 @@ const changePokemonSilently = (newPokemonName: string) => {
         ) : (
           <div className="space-y-6">
             
-            {/* O APARELHO DA POKÉDEX (Compactado) */}
             <div className="flex flex-col md:flex-row bg-poke-red border-8 border-gray-950 rounded-3xl shadow-[8px_8px_0px_0px_rgba(0,0,0,0.5)] overflow-hidden relative">
               
-              {/* TELA ESQUERDA: Apenas o Modelo */}
               <div className="flex-1 p-3 md:p-4 flex flex-col bg-poke-red">
                  <div className="flex gap-2 mb-3">
                     <div className="w-10 h-10 rounded-full bg-[#00E5FF] border-4 border-gray-950 shadow-inner flex items-center justify-center">
@@ -280,16 +293,13 @@ const changePokemonSilently = (newPokemonName: string) => {
                  </div>
               </div>
 
-              {/* DOBRADIÇA CENTRAL */}
               <div className="hidden md:flex w-10 bg-red-800 border-x-4 border-gray-950 shadow-[inset_6px_0px_10px_rgba(0,0,0,0.4)] z-0 flex-col justify-evenly">
                  <div className="h-16 border-y-4 border-gray-950 bg-red-700 shadow-inner"></div>
                  <div className="h-16 border-y-4 border-gray-950 bg-red-700 shadow-inner"></div>
               </div>
 
-              {/* TELA DIREITA: Tipagem, genus, pokedex_text, Formas, Stats e Abilities */}
               <div className="flex-1 p-3 md:p-4 bg-poke-red border-t-8 md:border-t-0 border-gray-950 flex flex-col relative z-10">
                  
-                 {/* Tipagem e Espécie agrupados */}
                  <div className="flex flex-wrap gap-2 mb-3 justify-between items-center bg-gray-950 p-2 rounded-xl border-2 border-gray-900 shadow-inner">
                     {dbPokemon?.genus && <p className="text-gray-400 font-black text-[10px] uppercase tracking-wider">Espécie: <span className="text-white">{dbPokemon.genus}</span></p>}
                     <div className="flex gap-1.5">
@@ -307,9 +317,7 @@ const changePokemonSilently = (newPokemonName: string) => {
                       {dbPokemon?.pokedex_text && <p className="text-gray-400 font-black text-[10px] uppercase tracking-wider"><i><span className="text-white">{dbPokemon.pokedex_text}</span></i></p>}
                     </div>
                  </div>
-                
 
-                 {/* Botões para Formas Alternativas */}
                  {forms.length > 1 && (
                     <div className="flex flex-wrap gap-1.5 mb-3 p-2 bg-red-800 rounded-lg shadow-inner border-2 border-gray-950">
                        <p className="text-[8px] font-black uppercase w-full text-white/70 mb-1">Alternar Forma:</p>
@@ -317,7 +325,6 @@ const changePokemonSilently = (newPokemonName: string) => {
                     </div>
                  )}
 
-                 {/* Tela LCD contendo apenas Base Stats e Abilities (Overview puro) */}
                  <div className="flex-1 bg-[#8bcc99] border-4 border-gray-950 rounded-xl p-3 shadow-[inset_4px_4px_10px_rgba(0,0,0,0.2)] text-gray-900 flex flex-col gap-2 overflow-y-auto custom-scrollbar">
                   <PokemonOverview 
                       pokemonData={data} 
@@ -330,7 +337,6 @@ const changePokemonSilently = (newPokemonName: string) => {
               </div>
             </div>
 
-            {/* SEÇÃO INFERIOR EXTRALONGA: Evoluções, Moves e Rotas */}
             <div className="pokedex-paper rounded-3xl border-4 border-gray-950 shadow-neo overflow-hidden">
                <div className="flex bg-gray-950 p-2 gap-2 border-b-4 border-gray-950 overflow-x-auto custom-scrollbar">
                   {[{ id: "evolutions", label: "Cadeia Evolutiva" }, { id: "moves", label: "Ataques (Moveset)" }, { id: "encounters", label: "Rotas de Captura" }].map(tab => (
@@ -348,8 +354,10 @@ const changePokemonSilently = (newPokemonName: string) => {
 
                <div className="p-6 sm:p-8 bg-gray-900/10 min-h-[300px]">
                   {activeTab === "evolutions" && <PokemonEvolutions speciesUrl={data.species.url} activePokemon={data.name} accentColor={accentColor} onChangePokemon={changePokemonSilently} />}
-                  {activeTab === "moves" && <PokemonMoves pokemonData={data} movesData={data.moves} dbGames={dbGames} accentColor={accentColor}  />}
-                  {activeTab === "encounters" && <PokemonEncounters pokemonData={data} encountersUrl={data.location_area_encounters} dbGames={dbGames} accentColor={accentColor} onChangePokemon={changePokemonSilently} />}
+                  
+                  {/* REPASSA O lockedGame PARA OS COMPONENTES AQUI! */}
+                  {activeTab === "moves" && <PokemonMoves pokemonData={data} movesData={data.moves} dbGames={dbGames} accentColor={accentColor} lockedGame={lockedGame} />}
+                  {activeTab === "encounters" && <PokemonEncounters pokemonData={data} encountersUrl={data.location_area_encounters} dbGames={dbGames} accentColor={accentColor} onChangePokemon={changePokemonSilently} lockedGame={lockedGame} />}
                </div>
             </div>
 

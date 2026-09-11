@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Loader2, MapPin, AlertCircle, Gamepad2, Layers, Pickaxe, Footprints, RefreshCcw, ArrowRightLeft, HelpCircle, Plus, Trash2, X } from "lucide-react";
+import { Loader2, MapPin, AlertCircle, Gamepad2, Layers, Pickaxe, Footprints, RefreshCcw, ArrowRightLeft, HelpCircle, Plus, Trash2, X, Lock } from "lucide-react";
 import { useUser } from "../../contexts/UserContext";
 import { supabase } from "../../lib/supabase";
 
@@ -61,6 +61,16 @@ interface PokemonFormInfo {
   base_species_id: number | null;
 }
 
+// CORREÇÃO: Interface de propriedades adicionada para resolver o erro do TypeScript
+interface PokemonEncountersProps {
+  pokemonData: any;
+  encountersUrl: string;
+  dbGames: GameInfo[];
+  accentColor?: string;
+  onChangePokemon?: (name: string) => void;
+  lockedGame?: string | null; // <--- A propriedade que causou o erro agora existe
+}
+
 const translateMethod = (methodName: string) => {
   const methods: Record<string, string> = {
     "walk": "Grama Alta / Caverna",
@@ -78,8 +88,15 @@ const translateMethod = (methodName: string) => {
   return methods[methodName] || methodName.replace(/-/g, " ");
 };
 
-export default function PokemonEncounters({ pokemonData, encountersUrl, dbGames, accentColor, onChangePokemon }: { pokemonData: any, encountersUrl: string, dbGames: GameInfo[], accentColor?: string, onChangePokemon?: (name: string) => void }) {
-    const searchParams = useSearchParams();
+export default function PokemonEncounters({ 
+  pokemonData, 
+  encountersUrl, 
+  dbGames, 
+  accentColor, 
+  onChangePokemon,
+  lockedGame 
+}: PokemonEncountersProps) {
+  const searchParams = useSearchParams();
   const router = useRouter();
   const selectedGameParam = searchParams.get("game");
   const { profile } = useUser();
@@ -95,174 +112,159 @@ export default function PokemonEncounters({ pokemonData, encountersUrl, dbGames,
   const [siblingForms, setSiblingForms] = useState<PokemonFormInfo[]>([]);
   const [manualTradeExclusive, setManualTradeExclusive] = useState<Record<number, string>>({});
 
+  // CORREÇÃO: Força o uso do jogo travado (lockedGame) no estado inicial do filtro
   useEffect(() => {
-    if (selectedGameParam) setActiveFilter(selectedGameParam);
-  }, [selectedGameParam]);
-  // Geração em que cada forma regional foi introduzida — usado pra não mostrar
-// cards de jogos anteriores à existência da forma (ex: Rattata-Alola em Diamond/Pearl)
-const REGION_MIN_GENERATION: Record<string, number> = {
-  alola: 7,
-  galar: 8,
-  hisui: 8,
-  paldea: 9,
-};
+    if (lockedGame) {
+      setActiveFilter(lockedGame);
+    } else if (selectedGameParam) {
+      setActiveFilter(selectedGameParam);
+    }
+  }, [selectedGameParam, lockedGame]);
 
-function getMinGenerationForForm(formName: string | null): number {
-  if (!formName) return 0;
-  const lower = formName.toLowerCase();
-  for (const [region, gen] of Object.entries(REGION_MIN_GENERATION)) {
-    if (lower.includes(region)) return gen;
+  const REGION_MIN_GENERATION: Record<string, number> = {
+    alola: 7,
+    galar: 8,
+    hisui: 8,
+    paldea: 9,
+  };
+
+  function getMinGenerationForForm(formName: string | null): number {
+    if (!formName) return 0;
+    const lower = formName.toLowerCase();
+    for (const [region, gen] of Object.entries(REGION_MIN_GENERATION)) {
+      if (lower.includes(region)) return gen;
+    }
+    return 0;
   }
-  return 0;
-}
 
   const fetchEncounters = async () => {
-  try {
-    setLoading(true);
+    try {
+      setLoading(true);
 
-    const speciesRes = await fetch(pokemonData.species.url);
-    const speciesData = await speciesRes.json();
-    setEvolvesFrom(speciesData.evolves_from_species?.name || null);
+      const speciesRes = await fetch(pokemonData.species.url);
+      const speciesData = await speciesRes.json();
+      setEvolvesFrom(speciesData.evolves_from_species?.name || null);
 
-    const res = await fetch(encountersUrl);
-    const wildData = await res.json();
+      const res = await fetch(encountersUrl);
+      const wildData = await res.json();
 
-    const { data: formRow } = await supabase
-      .from("pokemon")
-      .select("id, name, form_name, base_species_id")
-      .eq("id", pokemonData.id)
-      .single();
-    setFormInfo(formRow ?? null);
-
-    const dexLookupId = formRow?.base_species_id ?? formRow?.id ?? pokemonData.id;
-
-// NOVO: só aplica restrição de geração se for de fato uma forma regional (tem base_species_id)
-const minGeneration = formRow?.base_species_id
-  ? getMinGenerationForForm(formRow.form_name)
-  : 0;
-    if (formRow) {
-      const rootId = formRow.base_species_id ?? formRow.id;
-      const { data: forms } = await supabase
+      const { data: formRow } = await supabase
         .from("pokemon")
         .select("id, name, form_name, base_species_id")
-        .or(`id.eq.${rootId},base_species_id.eq.${rootId}`)
-        .order("id", { ascending: true });
-      setSiblingForms(forms ?? []);
-    }
+        .eq("id", pokemonData.id)
+        .single();
+      setFormInfo(formRow ?? null);
 
-    const { data: dexEntries } = await supabase
-      .from("game_pokedex_pokemon")
-      .select("game_pokedexes ( version_group_name, name )")
-      .eq("pokemon_id", dexLookupId);
+      const dexLookupId = formRow?.base_species_id ?? formRow?.id ?? pokemonData.id;
 
-    const dexByVersionGroup: Record<string, string[]> = {};
-    dexEntries?.forEach((entry: any) => {
-      const vg = entry.game_pokedexes?.version_group_name;
-      const name = entry.game_pokedexes?.name ?? "";
-      if (!vg) return;
-      if (!dexByVersionGroup[vg]) dexByVersionGroup[vg] = [];
-      dexByVersionGroup[vg].push(name);
-    });
-
-    const isDlcOnlyForGroup = (vg: string) => {
-      const dexNames = dexByVersionGroup[vg];
-      if (!dexNames || dexNames.length === 0) return false;
-      return dexNames.every((n) => DLC_KEYWORDS.test(n));
-    };
-
-    const { data: manualData } = await supabase
-      .from("manual_encounters")
-      .select("id, game_id, location, method, level_range, notes, source_url, source")
-      .eq("pokemon_id", pokemonData.id);
-
-    const manualGrouped: Record<number, ManualEncounter[]> = {};
-    const tradeExclusive: Record<number, string> = {};
-
-    manualData?.forEach((m: any) => {
-      if (m.location === "__TRADE_EXCLUSIVE__") {
-        tradeExclusive[m.game_id] = m.notes || "";
-        return;
+      const minGeneration = formRow?.base_species_id
+        ? getMinGenerationForForm(formRow.form_name)
+        : 0;
+      
+      if (formRow) {
+        const rootId = formRow.base_species_id ?? formRow.id;
+        const { data: forms } = await supabase
+          .from("pokemon")
+          .select("id, name, form_name, base_species_id")
+          .or(`id.eq.${rootId},base_species_id.eq.${rootId}`)
+          .order("id", { ascending: true });
+        setSiblingForms(forms ?? []);
       }
-      if (!manualGrouped[m.game_id]) manualGrouped[m.game_id] = [];
-      manualGrouped[m.game_id].push(m);
-    });
-    setManualByGame(manualGrouped);
-    setManualTradeExclusive(tradeExclusive);
 
-    const grouped: Record<string, EncounterData> = {};
+      const { data: dexEntries } = await supabase
+        .from("game_pokedex_pokemon")
+        .select("game_pokedexes ( version_group_name, name )")
+        .eq("pokemon_id", dexLookupId);
 
-    wildData.forEach((location: any) => {
-      location.version_details.forEach((v: any) => {
-        const apiName = v.version.name;
-        const dbGame = dbGames.find((g) => g.api_name === apiName);
-        if (!dbGame) return;
+      const dexByVersionGroup: Record<string, string[]> = {};
+      dexEntries?.forEach((entry: any) => {
+        const vg = entry.game_pokedexes?.version_group_name;
+        const name = entry.game_pokedexes?.name ?? "";
+        if (!vg) return;
+        if (!dexByVersionGroup[vg]) dexByVersionGroup[vg] = [];
+        dexByVersionGroup[vg].push(name);
+      });
 
-        if (!grouped[dbGame.api_name]) {
-          grouped[dbGame.api_name] = {
-            title: dbGame.title,
-            console: dbGame.console,
-            isDlc: isDlcOnlyForGroup(dbGame.version_group),
-            isWild: true,
-            id: dbGame.id,
-            places: [],
-            tradeOnly: false,
-            tradeFrom: [],
-            noApiData: false,
-          };
+      const isDlcOnlyForGroup = (vg: string) => {
+        const dexNames = dexByVersionGroup[vg];
+        if (!dexNames || dexNames.length === 0) return false;
+        return dexNames.every((n) => DLC_KEYWORDS.test(n));
+      };
+
+      const { data: manualData } = await supabase
+        .from("manual_encounters")
+        .select("id, game_id, location, method, level_range, notes, source_url, source")
+        .eq("pokemon_id", pokemonData.id);
+
+      const manualGrouped: Record<number, ManualEncounter[]> = {};
+      const tradeExclusive: Record<number, string> = {};
+
+      manualData?.forEach((m: any) => {
+        if (m.location === "__TRADE_EXCLUSIVE__") {
+          tradeExclusive[m.game_id] = m.notes || "";
+          return;
         }
-        const bestDetail = v.encounter_details[0];
-        grouped[dbGame.api_name].places.push({
-          place: location.location_area.name.replace(/-/g, " "),
-          method: bestDetail.method.name,
-          level: `${bestDetail.min_level}-${bestDetail.max_level}`,
-          chance: `${bestDetail.chance}%`,
+        if (!manualGrouped[m.game_id]) manualGrouped[m.game_id] = [];
+        manualGrouped[m.game_id].push(m);
+      });
+      setManualByGame(manualGrouped);
+      setManualTradeExclusive(tradeExclusive);
+
+      const grouped: Record<string, EncounterData> = {};
+
+      wildData.forEach((location: any) => {
+        location.version_details.forEach((v: any) => {
+          const apiName = v.version.name;
+          const dbGame = dbGames.find((g) => g.api_name === apiName);
+          if (!dbGame) return;
+
+          if (!grouped[dbGame.api_name]) {
+            grouped[dbGame.api_name] = {
+              title: dbGame.title,
+              console: dbGame.console,
+              isDlc: isDlcOnlyForGroup(dbGame.version_group),
+              isWild: true,
+              id: dbGame.id,
+              places: [],
+              tradeOnly: false,
+              tradeFrom: [],
+              noApiData: false,
+            };
+          }
+          const bestDetail = v.encounter_details[0];
+          grouped[dbGame.api_name].places.push({
+            place: location.location_area.name.replace(/-/g, " "),
+            method: bestDetail.method.name,
+            level: `${bestDetail.min_level}-${bestDetail.max_level}`,
+            chance: `${bestDetail.chance}%`,
+          });
         });
       });
-    });
 
-    dbGames.forEach((game) => {
-  if (minGeneration && game.generation < minGeneration) return; // forma regional ainda não existia nesse jogo
-  const inDex = !!dexByVersionGroup[game.version_group];
-  if (!inDex || grouped[game.api_name]) return;
+      dbGames.forEach((game) => {
+        if (minGeneration && game.generation < minGeneration) return; 
+        const inDex = !!dexByVersionGroup[game.version_group];
+        if (!inDex || grouped[game.api_name]) return;
 
-      grouped[game.api_name] = {
-        title: game.title,
-        console: game.console,
-        isDlc: isDlcOnlyForGroup(game.version_group),
-        isWild: false,
-        id: game.id,
-        places: [],
-        tradeOnly: false,
-        tradeFrom: [],
-        noApiData: NO_ENCOUNTER_DATA_GROUPS.has(game.version_group),
-      };
-    });
+        grouped[game.api_name] = {
+          title: game.title,
+          console: game.console,
+          isDlc: isDlcOnlyForGroup(game.version_group),
+          isWild: false,
+          id: game.id,
+          places: [],
+          tradeOnly: false,
+          tradeFrom: [],
+          noApiData: NO_ENCOUNTER_DATA_GROUPS.has(game.version_group),
+        };
+      });
 
-    Object.keys(manualGrouped).forEach((gameIdStr) => {
-      const gameId = Number(gameIdStr);
-      const game = dbGames.find((g) => g.id === gameId);
-      if (!game) return;
-      if (grouped[game.api_name]) return;
+      Object.keys(manualGrouped).forEach((gameIdStr) => {
+        const gameId = Number(gameIdStr);
+        const game = dbGames.find((g) => g.id === gameId);
+        if (!game) return;
+        if (grouped[game.api_name]) return;
 
-      grouped[game.api_name] = {
-        title: game.title,
-        console: game.console,
-        isDlc: isDlcOnlyForGroup(game.version_group),
-        isWild: false,
-        id: game.id,
-        places: [],
-        tradeOnly: false,
-        tradeFrom: [],
-        noApiData: false,
-      };
-    });
-
-    Object.entries(tradeExclusive).forEach(([gameIdStr, sourceGameName]) => {
-      const gameId = Number(gameIdStr);
-      const game = dbGames.find((g) => g.id === gameId);
-      if (!game) return;
-
-      if (!grouped[game.api_name]) {
         grouped[game.api_name] = {
           title: game.title,
           console: game.console,
@@ -274,87 +276,113 @@ const minGeneration = formRow?.base_species_id
           tradeFrom: [],
           noApiData: false,
         };
-      }
-      grouped[game.api_name].tradeOnly = true;
-      grouped[game.api_name].tradeFrom = sourceGameName ? [sourceGameName] : grouped[game.api_name].tradeFrom;
+      });
+
+      Object.entries(tradeExclusive).forEach(([gameIdStr, sourceGameName]) => {
+        const gameId = Number(gameIdStr);
+        const game = dbGames.find((g) => g.id === gameId);
+        if (!game) return;
+
+        if (!grouped[game.api_name]) {
+          grouped[game.api_name] = {
+            title: game.title,
+            console: game.console,
+            isDlc: isDlcOnlyForGroup(game.version_group),
+            isWild: false,
+            id: game.id,
+            places: [],
+            tradeOnly: false,
+            tradeFrom: [],
+            noApiData: false,
+          };
+        }
+        grouped[game.api_name].tradeOnly = true;
+        grouped[game.api_name].tradeFrom = sourceGameName ? [sourceGameName] : grouped[game.api_name].tradeFrom;
+      });
+
+      const groupsSeen = new Set<string>();
+      dbGames.forEach((game) => {
+        if (groupsSeen.has(game.version_group)) return;
+        groupsSeen.add(game.version_group);
+
+        const siblings = dbGames.filter((g) => g.version_group === game.version_group);
+        if (siblings.length < 2) return;
+
+        const wildSiblings = siblings.filter((s) => grouped[s.api_name]?.isWild);
+        const nonWildSiblings = siblings.filter(
+          (s) => grouped[s.api_name] && !grouped[s.api_name].isWild && !grouped[s.api_name].noApiData
+        );
+
+        if (wildSiblings.length > 0 && nonWildSiblings.length > 0) {
+          nonWildSiblings.forEach((s) => {
+            grouped[s.api_name].tradeOnly = true;
+            grouped[s.api_name].tradeFrom = wildSiblings.map((w) => w.title);
+          });
+        }
+      });
+
+      setEncounters(grouped);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchEncounters();
+  }, [pokemonData, dbGames, encountersUrl]);
+
+  const handleAddManual = async (gameId: number, form: { location: string; method: string; level_range: string; notes: string; source_url: string }) => {
+    await supabase.from("manual_encounters").insert({
+      pokemon_id: pokemonData.id,
+      game_id: gameId,
+      location: form.location,
+      method: form.method || null,
+      level_range: form.level_range || null,
+      notes: form.notes || null,
+      source_url: form.source_url || null,
+      source: "manual",
+      created_by: profileAny?.id ?? null,
     });
+    setAddingForGame(null);
+    await fetchEncounters();
+  };
 
-    const groupsSeen = new Set<string>();
-    dbGames.forEach((game) => {
-      if (groupsSeen.has(game.version_group)) return;
-      groupsSeen.add(game.version_group);
+  const handleDeleteManual = async (id: string) => {
+    await supabase.from("manual_encounters").delete().eq("id", id);
+    await fetchEncounters();
+  };
 
-      const siblings = dbGames.filter((g) => g.version_group === game.version_group);
-      if (siblings.length < 2) return;
-
-      const wildSiblings = siblings.filter((s) => grouped[s.api_name]?.isWild);
-      const nonWildSiblings = siblings.filter(
-        (s) => grouped[s.api_name] && !grouped[s.api_name].isWild && !grouped[s.api_name].noApiData
-      );
-
-      if (wildSiblings.length > 0 && nonWildSiblings.length > 0) {
-        nonWildSiblings.forEach((s) => {
-          grouped[s.api_name].tradeOnly = true;
-          grouped[s.api_name].tradeFrom = wildSiblings.map((w) => w.title);
-        });
-      }
+  const handleMarkTradeExclusive = async (gameId: number, sourceGameName: string) => {
+    await supabase.from("manual_encounters").insert({
+      pokemon_id: pokemonData.id,
+      game_id: gameId,
+      location: "__TRADE_EXCLUSIVE__",
+      notes: sourceGameName,
+      source: "manual",
+      created_by: profileAny?.id ?? null,
     });
-
-    setEncounters(grouped);
-  } catch (error) {
-    console.error(error);
-  } finally {
-    setLoading(false);
-  }
-};
-
-useEffect(() => {
-  fetchEncounters();
-}, [pokemonData, dbGames, encountersUrl]);
-
-
-const handleAddManual = async (gameId: number, form: { location: string; method: string; level_range: string; notes: string; source_url: string }) => {
-  await supabase.from("manual_encounters").insert({
-    pokemon_id: pokemonData.id,
-    game_id: gameId,
-    location: form.location,
-    method: form.method || null,
-    level_range: form.level_range || null,
-    notes: form.notes || null,
-    source_url: form.source_url || null,
-    source: "manual",
-    created_by: profileAny?.id ?? null,
-  });
-  setAddingForGame(null);
-  await fetchEncounters();
-};
-
-const handleDeleteManual = async (id: string) => {
-  await supabase.from("manual_encounters").delete().eq("id", id);
-  await fetchEncounters();
-};
-
-const handleMarkTradeExclusive = async (gameId: number, sourceGameName: string) => {
-  await supabase.from("manual_encounters").insert({
-    pokemon_id: pokemonData.id,
-    game_id: gameId,
-    location: "__TRADE_EXCLUSIVE__",
-    notes: sourceGameName,
-    source: "manual",
-    created_by: profileAny?.id ?? null,
-  });
-  setAddingForGame(null);
-  await fetchEncounters();
-};
-
+    setAddingForGame(null);
+    await fetchEncounters();
+  };
 
   const handleClearFilter = () => {
     setActiveFilter("all");
     router.push(`?tab=encounters`, { scroll: false });
   };
 
+  // CORREÇÃO E MELHORIA: O entriesToDisplay agora obedece o filtro que construímos!
   const entriesToDisplay = useMemo(() => {
-    return Object.values(encounters).sort((a, b) => {
+    let arr = Object.values(encounters);
+    
+    // Filtra pelo selecionado (ou travado)
+    if (activeFilter !== "all") {
+      const specific = encounters[activeFilter];
+      arr = specific ? [specific] : [];
+    }
+
+    return arr.sort((a, b) => {
       const gameA = dbGames.find((g) => g.id === a.id);
       const gameB = dbGames.find((g) => g.id === b.id);
       const genA = gameA?.generation || 0;
@@ -362,7 +390,7 @@ const handleMarkTradeExclusive = async (gameId: number, sourceGameName: string) 
       if (genB !== genA) return genB - genA;
       return (b.id || 0) - (a.id || 0);
     });
-  }, [encounters, dbGames]);
+  }, [encounters, dbGames, activeFilter]);
 
   if (loading) return <div className="flex justify-center py-10"><Loader2 className="animate-spin text-poke-red w-12 h-12" /></div>;
 
@@ -383,12 +411,19 @@ const handleMarkTradeExclusive = async (gameId: number, sourceGameName: string) 
             <h3 className="text-lg font-black uppercase tracking-widest text-white drop-shadow-sm flex items-center gap-2">
               <MapPin size={20} className="text-poke-red" /> Rotas & Habitats
             </h3>
-            <p className="text-xs text-gray-400 font-bold">Presente no banco de dados de {Object.keys(encounters).length} jogos.</p>
+            <p className="text-xs text-gray-400 font-bold flex items-center gap-1.5 mt-1">
+              {lockedGame ? (
+                <><Lock size={12} className="text-[#00E5FF]" /> Filtrado para o seu Playthrough atual.</>
+              ) : (
+                `Presente no banco de dados de ${Object.keys(encounters).length} jogos.`
+              )}
+            </p>
           </div>
 
           <div className="flex gap-2">
             <select
-              className="px-4 py-3 bg-gray-950 border-2 border-gray-700 hover:border-gray-500 transition-colors rounded-xl text-white font-black uppercase text-[10px] tracking-wider shadow-inner outline-none appearance-none cursor-pointer w-full sm:w-auto"
+              disabled={!!lockedGame}
+              className={`px-4 py-3 bg-gray-950 border-2 border-gray-700 transition-colors rounded-xl text-white font-black uppercase text-[10px] tracking-wider shadow-inner outline-none appearance-none w-full sm:w-auto ${!!lockedGame ? 'opacity-70 cursor-not-allowed' : 'hover:border-gray-500 cursor-pointer'}`}
               style={{ borderBottomColor: accentColor, borderBottomWidth: '4px' }}
               value={activeFilter}
               onChange={(e) => {
@@ -404,7 +439,7 @@ const handleMarkTradeExclusive = async (gameId: number, sourceGameName: string) 
               ))}
             </select>
 
-            {activeFilter !== "all" && (
+            {!lockedGame && activeFilter !== "all" && (
               <button
                 onClick={handleClearFilter}
                 className="px-4 py-3 bg-gray-900 border-2 border-gray-950 shadow-neo rounded-xl text-gray-400 hover:text-white hover:bg-gray-800 transition-all font-black uppercase text-[10px] tracking-wider active:translate-y-0.5 active:shadow-none"
@@ -584,6 +619,12 @@ const handleMarkTradeExclusive = async (gameId: number, sourceGameName: string) 
             </div>
           </div>
         ))}
+        
+        {entriesToDisplay.length === 0 && (
+          <div className="col-span-full text-center py-6 text-gray-500 font-black uppercase text-xs">
+            Nenhuma informação encontrada para o jogo selecionado.
+          </div>
+        )}
       </div>
     </div>
   );
@@ -644,6 +685,7 @@ function AdminAddEncounterForm({
     </div>
   );
 }
+
 function AdminMarkTradeExclusiveButton({
   gameId, currentGameTitle, onSubmit,
 }: {

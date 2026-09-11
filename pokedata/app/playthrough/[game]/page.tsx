@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Header from "../../../components/Header";
 import { supabase } from "../../../lib/supabase";
-import { Loader2, AlertTriangle, MapPin, Swords, Map, ArrowRightLeft } from "lucide-react";
+import { Loader2, AlertTriangle, MapPin, Swords, Map, ArrowRightLeft, PlusCircle } from "lucide-react";
 import { 
   fetchPlaythroughRoutes, fetchCaughtStatusMap, toggleCaught, 
   fetchItemProgress, toggleItemCollected, RouteGroup, 
@@ -17,7 +17,7 @@ import PokemonModal from "../../../components/playthrough/PokemonModal";
 
 export default function PlaythroughPage() {
   const params = useParams();
-  const gameApiName = (params?.game as string) || "";
+  const gameApiName = params?.game ? (Array.isArray(params.game) ? params.game[0] : params.game) : "";
 
   const [activeTab, setActiveTab] = useState<"routes" | "gyms" | "exclusives">("routes");
   const [routes, setRoutes] = useState<RouteGroup[]>([]);
@@ -32,76 +32,127 @@ export default function PlaythroughPage() {
 
   const [loading, setLoading] = useState(true);
   const [hasOrganizer, setHasOrganizer] = useState(true);
+  
+  // Novo estado para o botão de criar caixa
+  const [isCreatingBox, setIsCreatingBox] = useState(false);
 
   const [selectedPokemon, setSelectedPokemon] = useState<{id: number, name: string, sprite: string} | null>(null);
 
+  // EFEITO 1: Salva o jogo no LocalStorage para o "Continuar Jornada"
   useEffect(() => {
-    if (!gameApiName) return;
-
-    const load = async () => {
-      try {
-        setLoading(true);
-        const { data: { user } } = await supabase.auth.getUser();
-        setUserId(user?.id ?? null);
-
-        const { data: gameRow } = await supabase.from("games").select("id").eq("api_name", gameApiName).maybeSingle();
-        setGameId(gameRow?.id ?? null);
-
-        const [routesData, caughtData, itemProgressData, trainersData, exclusivesData] = await Promise.all([
-          fetchPlaythroughRoutes(gameApiName),
-          user ? fetchCaughtStatusMap(user.id, gameApiName) : Promise.resolve({}),
-          user && gameRow ? fetchItemProgress(user.id, gameRow.id) : Promise.resolve({}),
-          supabase
-            .from("trainers")
-            .select(`
-              id, name, title, sprite_url, battle_context,
-              type:specialty_type_id(name, color),
-              games!inner(api_name),
-              team:trainer_pokemon(
-                id, level, held_item, is_ace,
-                ability:ability_id(name),
-                pokemon:pokemon_id(name, sprite_default, pokemon_type(type(name, color))),
-                trainer_pokemon_moves(slot, move:move_id(name))
-              )
-            `)
-            .eq("games.api_name", gameApiName)
-            .order("order_in_game", { ascending: true }),
-          fetchVersionExclusives(gameApiName) 
-        ]);
-
-        setRoutes(routesData);
-        setCaughtMap(caughtData);
-        setCollectedItems(itemProgressData);
-        setExclusives(exclusivesData);
-
-        if (trainersData.data) {
-          const formatted = trainersData.data.map((t: any) => ({
-            ...t,
-            type: Array.isArray(t.type) ? t.type[0] : t.type,
-            team: (t.team as any[] | null)
-              ?.map((tp) => ({
-                ...tp,
-                ability: Array.isArray(tp.ability) ? tp.ability[0] : tp.ability,
-                moves: (tp.trainer_pokemon_moves || [])
-                  .sort((a: any, b: any) => a.slot - b.slot)
-                  .map((m: any) => m.move?.name)
-                  .filter(Boolean),
-              }))
-              .sort((a: any, b: any) => (a.is_ace === b.is_ace ? 0 : a.is_ace ? 1 : -1)),
-          }));
-          setTrainers(formatted);
-        }
-
-        setHasOrganizer(Object.keys(caughtData).length > 0 || routesData.length === 0);
-      } catch (error) {
-        console.error("Erro fatal ao carregar Playthrough:", error);
-      } finally {
-        // Agora o loading falso sempre executa, mesmo que o banco de dados falhe
-        setLoading(false);
-      }
-    };
-    load();
+    if (gameApiName) {
+      localStorage.setItem("lastPlaythroughGame", gameApiName);
+    }
   }, [gameApiName]);
+
+  // EFEITO 2: Carrega os dados
+  const loadData = async () => {
+    setLoading(true);
+    if (!gameApiName) {
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      setUserId(user?.id ?? null);
+
+      const { data: gameRow, error: gameError } = await supabase.from("games").select("id").eq("api_name", gameApiName).maybeSingle();
+      
+      if (gameError) console.error("Erro ao buscar jogo:", gameError);
+      setGameId(gameRow?.id ?? null);
+
+      const [routesData, caughtData, itemProgressData, trainersData, exclusivesData] = await Promise.all([
+        fetchPlaythroughRoutes(gameApiName),
+        user ? fetchCaughtStatusMap(user.id, gameApiName) : Promise.resolve({}),
+        user && gameRow ? fetchItemProgress(user.id, gameRow.id) : Promise.resolve({}),
+        supabase
+          .from("trainers")
+          .select(`
+            id, name, title, sprite_url, battle_context,
+            type:specialty_type_id(name, color),
+            games!inner(api_name),
+            team:trainer_pokemon(
+              id, level, held_item, is_ace,
+              ability:ability_id(name),
+              pokemon:pokemon_id(name, sprite_default, pokemon_type(type(name, color))),
+              trainer_pokemon_moves(slot, move:move_id(name))
+            )
+          `)
+          .eq("games.api_name", gameApiName)
+          .order("order_in_game", { ascending: true }),
+        fetchVersionExclusives(gameApiName) 
+      ]);
+
+      setRoutes(routesData);
+      setCaughtMap(caughtData);
+      setCollectedItems(itemProgressData);
+      setExclusives(exclusivesData);
+
+      if (trainersData.data) {
+        const formatted = trainersData.data.map((t: any) => ({
+          ...t,
+          type: Array.isArray(t.type) ? t.type[0] : t.type,
+          team: (t.team as any[] | null)
+            ?.map((tp) => ({
+              ...tp,
+              ability: Array.isArray(tp.ability) ? tp.ability[0] : tp.ability,
+              moves: (tp.trainer_pokemon_moves || [])
+                .sort((a: any, b: any) => a.slot - b.slot)
+                .map((m: any) => m.move?.name)
+                .filter(Boolean),
+            }))
+            .sort((a: any, b: any) => (a.is_ace === b.is_ace ? 0 : a.is_ace ? 1 : -1)),
+        }));
+        setTrainers(formatted);
+      }
+
+      setHasOrganizer(Object.keys(caughtData).length > 0 || routesData.length === 0);
+    } catch (error) {
+      console.error("Erro fatal ao carregar Playthrough:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameApiName]);
+
+  // ==========================================
+  // FUNÇÃO: CRIAR CAIXAS E SLOTS
+  // ==========================================
+  const handleCreateBoxes = async () => {
+    if (!userId || !gameId) return;
+    setIsCreatingBox(true);
+    
+    try {
+      // 1. AQUI VOCÊ COLA O SEU CÓDIGO DE GERAR A CAIXA / SLOTS
+      // Exemplo básico (substitua pela sua lógica completa):
+      
+      const { data: setting, error: setErr } = await supabase.from('user_organizer_settings').insert({
+        user_id: userId,
+        organization_type: 'game',
+        game_id: gameId
+      }).select().single();
+      if (setErr) throw setErr;
+
+      // Coloque aqui o seu código de criar as 'user_boxes' e 'user_box_slots'
+      // associadas ao setting.id recém-criado!
+      
+      // ...
+      
+      // 2. Quando terminar, recarrega a tela para a tarja amarela sumir e liberar os botões
+      await loadData();
+      
+    } catch (error) {
+      console.error("Erro ao criar organização:", error);
+      alert("Houve um erro ao criar a caixa. Verifique o console.");
+    } finally {
+      setIsCreatingBox(false);
+    }
+  };
 
   const handleTogglePoke = async (pokemonId: number) => {
     const entry = caughtMap[pokemonId];
@@ -167,10 +218,28 @@ export default function PlaythroughPage() {
           )}
         </div>
 
+        {/* NOVA ÁREA DE ALERTA COM BOTÃO DE CRIAR CAIXA */}
         {!hasOrganizer && (
-          <div className="flex items-center gap-3 bg-yellow-950/40 border-2 border-poke-yellow rounded-xl px-4 py-3 text-[11px] font-black uppercase tracking-wide text-poke-yellow mb-6">
-            <AlertTriangle size={18} className="shrink-0" />
-            Você não tem uma organização "por jogo" criada pra esse jogo na Home Organizer — as rotas ficarão bloqueadas.
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-yellow-950/40 border-2 border-poke-yellow rounded-xl px-5 py-4 mb-6 shadow-inner">
+            <div className="flex items-center gap-3">
+              <AlertTriangle size={24} className="text-poke-yellow shrink-0" />
+              <p className="text-[11px] sm:text-xs font-black uppercase tracking-wide text-poke-yellow leading-tight">
+                Você não tem uma organização "por jogo" para esta versão. <br className="hidden sm:block"/>
+                <span className="text-yellow-600">As capturas nas rotas estão bloqueadas.</span>
+              </p>
+            </div>
+            
+            <button 
+              onClick={handleCreateBoxes}
+              disabled={isCreatingBox}
+              className="w-full sm:w-auto flex items-center justify-center gap-2 bg-poke-yellow text-gray-950 font-black uppercase tracking-widest text-[10px] px-4 py-2.5 rounded-lg border-2 border-yellow-600 shadow-neo hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-70 disabled:cursor-not-allowed shrink-0"
+            >
+              {isCreatingBox ? (
+                <><Loader2 size={14} className="animate-spin" /> Criando...</>
+              ) : (
+                <><PlusCircle size={14} /> Criar Caixas Agora</>
+              )}
+            </button>
           </div>
         )}
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { supabase } from "../../lib/supabase";
-import { Loader2, Swords, Activity, Sparkles } from "lucide-react";
+import { Loader2, Swords, Activity, Sparkles, Lock } from "lucide-react";
 
 interface GameInfo { id: number; api_name: string; title: string; console: string; generation: number; version_group: string; }
 
@@ -10,7 +10,8 @@ interface PokemonMovesProps {
   pokemonData: any; 
   movesData: any[]; 
   dbGames: GameInfo[]; 
-  accentColor: string; 
+  accentColor: string;
+  lockedGame?: string | null; // AQUI: Recebe o jogo bloqueado do Playthrough
 }
 
 // Mapa de Exibição Elegante para as Gerações/Grupos de Versão
@@ -39,12 +40,19 @@ const VG_DISPLAY: Record<string, string> = {
   "legends-za": "Legends: Z-A (Gen 9)"
 };
 
-export default function PokemonMoves({ movesData, dbGames, accentColor, pokemonData }: PokemonMovesProps) {
+export default function PokemonMoves({ movesData, dbGames, accentColor, pokemonData, lockedGame }: PokemonMovesProps) {
   const [dbMoves, setDbMoves] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(true);
   const [selectedVersion, setSelectedVersion] = useState("");
+
+  // NOVO: Descobre qual é o "version_group" associado ao jogo travado
+  const lockedVersionGroup = useMemo(() => {
+    if (!lockedGame || !dbGames) return null;
+    const game = dbGames.find(g => g.api_name === lockedGame);
+    return game ? game.version_group : null;
+  }, [lockedGame, dbGames]);
   
-  // 1. EXTRAI TODAS AS VERSÕES DIRETAMENTE DOS GOLPES (Ignora a falha da API nos game_indices)
+  // 1. EXTRAI TODAS AS VERSÕES DIRETAMENTE DOS GOLPES
   const availableVersions = useMemo(() => {
     if (!movesData || dbGames.length === 0) return [];
 
@@ -53,7 +61,6 @@ export default function PokemonMoves({ movesData, dbGames, accentColor, pokemonD
     movesData.forEach((m: any) => {
       m.version_group_details.forEach((vgd: any) => {
         let vgName = vgd.version_group.name;
-        // Traduz o código interno da API para o nome real
         if (vgName === "champions") vgName = "legends-za";
         versionGroups.add(vgName);
       });
@@ -73,23 +80,28 @@ export default function PokemonMoves({ movesData, dbGames, accentColor, pokemonD
       }
     });
 
-    // Ordena do mais recente para o mais antigo
     return Array.from(validVersionsMap.values()).sort((a, b) => {
       if (b.generation !== a.generation) return b.generation - a.generation;
       return b.orderId - a.orderId;
     });
   }, [movesData, dbGames]);
 
+  // NOVO: Lógica de inicialização considerando o travamento
   useEffect(() => { 
     if (availableVersions.length > 0) {
-      const savedVersion = localStorage.getItem("pokedex_move_version");
-      if (savedVersion && availableVersions.some(v => v.id === savedVersion)) {
-        setSelectedVersion(savedVersion);
+      if (lockedVersionGroup && availableVersions.some(v => v.id === lockedVersionGroup)) {
+        // Se vier bloqueado e o Pokémon existir naquela versão, trava nela!
+        setSelectedVersion(lockedVersionGroup);
       } else {
-        setSelectedVersion(availableVersions[0].id); 
+        const savedVersion = localStorage.getItem("pokedex_move_version");
+        if (savedVersion && availableVersions.some(v => v.id === savedVersion)) {
+          setSelectedVersion(savedVersion);
+        } else {
+          setSelectedVersion(availableVersions[0].id); 
+        }
       }
     }
-  }, [availableVersions]);
+  }, [availableVersions, lockedVersionGroup]);
 
   const handleVersionChange = (val: string) => {
     setSelectedVersion(val);
@@ -112,23 +124,20 @@ export default function PokemonMoves({ movesData, dbGames, accentColor, pokemonD
     if (movesData.length > 0) fetchMoveDetails();
   }, [movesData]);
 
-  // 2. LÓGICA DE FALLBACK IDÊNTICA AO MODAL DE SELEÇÃO
+  // 2. LÓGICA DE FALLBACK
   const groupedMoves = useMemo(() => {
     const groups: Record<string, any[]> = { "level-up": [], "machine": [], "egg": [], "tutor": [] };
     
     let targetVersion = selectedVersion;
-    if (targetVersion === "legends-za") targetVersion = "champions"; // Traduz de volta pra API
+    if (targetVersion === "legends-za") targetVersion = "champions"; 
 
     movesData.forEach(m => {
-      // Tenta a versão selecionada
       let detail = m.version_group_details.find((v: any) => v.version_group.name === targetVersion);
       
-      // Fallback 1: Scarlet & Violet (Gen 9 base)
       if (!detail) {
         detail = m.version_group_details.find((v: any) => v.version_group.name === "scarlet-violet");
       }
 
-      // Fallback Final: Pega a última entrada disponível se não achar na Gen 9
       if (!detail && m.version_group_details.length > 0) {
         detail = m.version_group_details[m.version_group_details.length - 1];
       }
@@ -226,19 +235,27 @@ export default function PokemonMoves({ movesData, dbGames, accentColor, pokemonD
       
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-800 p-5 rounded-2xl border-4 border-gray-950 shadow-neo">
         <div>
-          <h3 className="text-lg font-black uppercase tracking-widest text-white drop-shadow-sm">Biblioteca de Golpes</h3>
-          <p className="text-xs text-gray-400 font-bold">Baseado na geração/jogo selecionado.</p>
+          <h3 className="text-lg font-black uppercase tracking-widest text-white drop-shadow-sm flex items-center gap-2">
+            Biblioteca de Golpes
+          </h3>
+          <p className="text-xs text-gray-400 font-bold flex items-center gap-1.5 mt-1">
+            {lockedVersionGroup ? (
+              <><Lock size={12} className="text-[#00E5FF]" /> Filtrado para o seu Playthrough atual.</>
+            ) : (
+              "Baseado na geração/jogo selecionado."
+            )}
+          </p>
         </div>
         
         {availableVersions.length > 0 ? (
           <select 
-            className="px-4 py-3 bg-gray-950 border-2 border-gray-700 hover:border-gray-500 transition-colors rounded-xl text-white font-black uppercase text-[10px] tracking-wider shadow-inner outline-none appearance-none cursor-pointer" 
+            disabled={!!lockedVersionGroup} // NOVO: Desabilita a caixa se vier travado
+            className={`px-4 py-3 bg-gray-950 border-2 border-gray-700 transition-colors rounded-xl text-white font-black uppercase text-[10px] tracking-wider shadow-inner outline-none appearance-none ${!!lockedVersionGroup ? 'opacity-70 cursor-not-allowed' : 'hover:border-gray-500 cursor-pointer'}`} 
             style={{ borderBottomColor: accentColor, borderBottomWidth: '4px' }} 
             value={selectedVersion} 
             onChange={(e) => handleVersionChange(e.target.value)}
           >
             {availableVersions.map(v => (
-              // Usamos o VG_DISPLAY para formatar o nome, com fallback caso fuja do padrão
               <option key={v.id} value={v.id}>{VG_DISPLAY[v.id] || v.id.replace(/-/g, " ")}</option>
             ))}
           </select>
