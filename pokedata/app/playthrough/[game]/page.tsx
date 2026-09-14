@@ -7,7 +7,8 @@ import { Loader2, AlertTriangle, MapPin, Swords, Map, ArrowRightLeft, PlusCircle
 import { 
   fetchPlaythroughRoutes, fetchCaughtStatusMap, toggleCaught, 
   fetchItemProgress, toggleItemCollected, RouteGroup, 
-  fetchVersionExclusives, VersionExclusive 
+  fetchVersionExclusives, VersionExclusive,
+  fetchExtraCatchesMap, toggleExtraCatch // <-- NOVAS FUNÇÕES IMPORTADAS
 } from "../../../lib/playthrough";
 
 import RoutesTab from "../../../components/playthrough/RoutesTab";
@@ -26,45 +27,37 @@ export default function PlaythroughPage() {
   const [gameId, setGameId] = useState<number | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
 
-  const [caughtMap, setCaughtMap] = useState<Record<number, { slotId: string; caught: boolean }>>({});
+  // NOVO: Adicionado 'isExtra' opcional no estado do mapa de capturas
+  const [caughtMap, setCaughtMap] = useState<Record<number, { slotId: string; caught: boolean; isExtra?: boolean }>>({});
   const [collectedItems, setCollectedItems] = useState<Record<number, boolean>>({});
   const [defeatedTrainers, setDefeatedTrainers] = useState<Record<string, boolean>>({});
 
   const [loading, setLoading] = useState(true);
   const [hasOrganizer, setHasOrganizer] = useState(true);
-  
-  // Novo estado para o botão de criar caixa
   const [isCreatingBox, setIsCreatingBox] = useState(false);
-
   const [selectedPokemon, setSelectedPokemon] = useState<{id: number, name: string, sprite: string} | null>(null);
 
-  // EFEITO 1: Salva o jogo no LocalStorage para o "Continuar Jornada"
   useEffect(() => {
-    if (gameApiName) {
-      localStorage.setItem("lastPlaythroughGame", gameApiName);
-    }
+    if (gameApiName) localStorage.setItem("lastPlaythroughGame", gameApiName);
   }, [gameApiName]);
 
-  // EFEITO 2: Carrega os dados
   const loadData = async () => {
     setLoading(true);
-    if (!gameApiName) {
-      setLoading(false);
-      return;
-    }
+    if (!gameApiName) { setLoading(false); return; }
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
       setUserId(user?.id ?? null);
 
       const { data: gameRow, error: gameError } = await supabase.from("games").select("id").eq("api_name", gameApiName).maybeSingle();
-      
       if (gameError) console.error("Erro ao buscar jogo:", gameError);
       setGameId(gameRow?.id ?? null);
 
-      const [routesData, caughtData, itemProgressData, trainersData, exclusivesData] = await Promise.all([
+      // NOVO: Busca os extras e as caixas normais simultaneamente
+      const [routesData, caughtData, extraData, itemProgressData, trainersData, exclusivesData] = await Promise.all([
         fetchPlaythroughRoutes(gameApiName),
         user ? fetchCaughtStatusMap(user.id, gameApiName) : Promise.resolve({}),
+        user ? fetchExtraCatchesMap(user.id, gameApiName) : Promise.resolve({}), // Busca os extras da nova tabela
         user && gameRow ? fetchItemProgress(user.id, gameRow.id) : Promise.resolve({}),
         supabase
           .from("trainers")
@@ -85,7 +78,10 @@ export default function PlaythroughPage() {
       ]);
 
       setRoutes(routesData);
-      setCaughtMap(caughtData);
+      
+      // Mescla os dados das Caixas (caughtData) com os dados Extracurriculares (extraData)
+      setCaughtMap({ ...caughtData, ...extraData });
+      
       setCollectedItems(itemProgressData);
       setExclusives(exclusivesData);
 
@@ -115,51 +111,113 @@ export default function PlaythroughPage() {
     }
   };
 
-  useEffect(() => {
-    loadData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameApiName]);
+  useEffect(() => { loadData(); }, [gameApiName]);
 
-  // ==========================================
-  // FUNÇÃO: CRIAR CAIXAS E SLOTS
-  // ==========================================
   const handleCreateBoxes = async () => {
     if (!userId || !gameId) return;
     setIsCreatingBox(true);
     
     try {
-      // 1. AQUI VOCÊ COLA O SEU CÓDIGO DE GERAR A CAIXA / SLOTS
-      // Exemplo básico (substitua pela sua lógica completa):
-      
-      const { data: setting, error: setErr } = await supabase.from('user_organizer_settings').insert({
-        user_id: userId,
-        organization_type: 'game',
-        game_id: gameId
-      }).select().single();
-      if (setErr) throw setErr;
+      let { data: setting } = await supabase.from('user_organizer_settings').select('id').eq('user_id', userId).eq('game_id', gameId).maybeSingle();
+      if (!setting) {
+        const { data: newSetting, error: setErr } = await supabase.from('user_organizer_settings').insert({
+          user_id: userId, organization_type: 'game', game_id: gameId
+        }).select().single();
+        if (setErr) throw setErr;
+        setting = newSetting;
+      }
 
-      // Coloque aqui o seu código de criar as 'user_boxes' e 'user_box_slots'
-      // associadas ao setting.id recém-criado!
+      const { data: gameRow } = await supabase.from("games").select("version_group").eq("id", gameId).single();
+      const vgName = gameRow?.version_group || gameApiName;
+      const { data: dexRow } = await supabase.from("game_pokedexes").select("id").eq("version_group_name", vgName).maybeSingle();
+
+      const validPokeIds = new Set<number>();
+
+      if (dexRow) {
+        const { data: dexPokes } = await supabase.from("game_pokedex_pokemon").select("pokemon_id").eq("pokedex_id", dexRow.id);
+        dexPokes?.forEach(p => validPokeIds.add(p.pokemon_id));
+      }
+
+      const { data: routePokes } = await supabase.from("game_route_encounters").select("pokemon_id").eq("game_id", gameId);
+      routePokes?.forEach(p => validPokeIds.add(p.pokemon_id));
+
+      const pokemonIdsArray = Array.from(validPokeIds).sort((a, b) => a - b);
+
+      if (pokemonIdsArray.length === 0) {
+        alert("Nenhum Pokémon indexado para criar caixas.");
+        setIsCreatingBox(false);
+        return;
+      }
+
+      const BOX_SIZE = 30;
+      const numBoxes = Math.ceil(pokemonIdsArray.length / BOX_SIZE);
+
+      for (let i = 0; i < numBoxes; i++) {
+        const { data: box, error: boxErr } = await supabase.from("user_boxes").insert({
+          user_id: userId, organizer_setting_id: setting!.id, name: `Box ${i + 1}`, box_number: i + 1, is_shiny: false, is_gender: false
+        }).select().single();
+
+        if (boxErr) throw boxErr;
+
+        const slotsToInsert = [];
+        const startIdx = i * BOX_SIZE;
+        const endIdx = Math.min(startIdx + BOX_SIZE, pokemonIdsArray.length);
+
+        for (let j = startIdx; j < endIdx; j++) {
+          slotsToInsert.push({ box_id: box.id, pokemon_id: pokemonIdsArray[j], position: (j - startIdx) + 1, is_caught: false });
+        }
+
+        if (slotsToInsert.length > 0) {
+          await supabase.from("user_box_slots").insert(slotsToInsert);
+        }
+      }
       
-      // ...
-      
-      // 2. Quando terminar, recarrega a tela para a tarja amarela sumir e liberar os botões
       await loadData();
-      
     } catch (error) {
       console.error("Erro ao criar organização:", error);
-      alert("Houve um erro ao criar a caixa. Verifique o console.");
+      alert("Houve um erro ao criar as caixas.");
     } finally {
       setIsCreatingBox(false);
     }
   };
 
+  // ==========================================
+  // INTELIGÊNCIA DIVIDIDA (Caixas Nativas vs Extras)
+  // ==========================================
   const handleTogglePoke = async (pokemonId: number) => {
-    const entry = caughtMap[pokemonId];
-    if (!entry) return;
-    const newCaught = !entry.caught;
-    setCaughtMap((prev) => ({ ...prev, [pokemonId]: { ...prev[pokemonId], caught: newCaught } }));
-    await toggleCaught(entry.slotId, newCaught);
+    try {
+      let entry = caughtMap[pokemonId];
+      
+      // CENÁRIO 1: O Pokémon nunca foi clicado e não tem slot nativo (É um Extra novo)
+      if (!entry) {
+        if (!userId || !gameApiName) return;
+
+        // Atualiza a tela instantaneamente
+        setCaughtMap(prev => ({ ...prev, [pokemonId]: { slotId: "extra", caught: true, isExtra: true } }));
+
+        // Salva na tabela paralela silenciosamente
+        await toggleExtraCatch(userId, gameApiName, pokemonId, true);
+        return;
+      }
+
+      const newCaught = !entry.caught;
+
+      // Atualiza a tela instantaneamente
+      setCaughtMap((prev) => ({ ...prev, [pokemonId]: { ...prev[pokemonId], caught: newCaught } }));
+
+      // CENÁRIO 2: O Pokémon já era um Extra (Salva/Deleta na tabela paralela)
+      if (entry.isExtra) {
+        await toggleExtraCatch(userId!, gameApiName, pokemonId, newCaught);
+      } 
+      // CENÁRIO 3: O Pokémon tem um Slot Nativo nas Caixas (Salva na tabela user_box_slots)
+      else {
+        await toggleCaught(entry.slotId, newCaught);
+      }
+
+    } catch (err: any) {
+      console.error("Erro interno:", err);
+      alert("Erro ao salvar captura: " + err.message);
+    }
   };
 
   const handleToggleItem = async (itemId: number) => {
@@ -173,13 +231,7 @@ export default function PlaythroughPage() {
     setDefeatedTrainers((prev) => ({ ...prev, [trainerId]: !prev[trainerId] }));
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-900 flex items-center justify-center">
-        <Loader2 className="w-12 h-12 text-[#00E5FF] animate-spin" />
-      </div>
-    );
-  }
+  if (loading) return <div className="min-h-screen bg-gray-900 flex items-center justify-center"><Loader2 className="w-12 h-12 text-[#00E5FF] animate-spin" /></div>;
 
   const progressStats = (() => {
     const globalUniqueIds = new Set<number>();
@@ -218,14 +270,13 @@ export default function PlaythroughPage() {
           )}
         </div>
 
-        {/* NOVA ÁREA DE ALERTA COM BOTÃO DE CRIAR CAIXA */}
         {!hasOrganizer && (
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-yellow-950/40 border-2 border-poke-yellow rounded-xl px-5 py-4 mb-6 shadow-inner">
             <div className="flex items-center gap-3">
               <AlertTriangle size={24} className="text-poke-yellow shrink-0" />
               <p className="text-[11px] sm:text-xs font-black uppercase tracking-wide text-poke-yellow leading-tight">
                 Você não tem uma organização "por jogo" para esta versão. <br className="hidden sm:block"/>
-                <span className="text-yellow-600">As capturas nas rotas estão bloqueadas.</span>
+                <span className="text-yellow-600">Pokémon das rotas não poderão ser salvos nas caixas.</span>
               </p>
             </div>
             
@@ -234,11 +285,7 @@ export default function PlaythroughPage() {
               disabled={isCreatingBox}
               className="w-full sm:w-auto flex items-center justify-center gap-2 bg-poke-yellow text-gray-950 font-black uppercase tracking-widest text-[10px] px-4 py-2.5 rounded-lg border-2 border-yellow-600 shadow-neo hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-70 disabled:cursor-not-allowed shrink-0"
             >
-              {isCreatingBox ? (
-                <><Loader2 size={14} className="animate-spin" /> Criando...</>
-              ) : (
-                <><PlusCircle size={14} /> Criar Caixas Agora</>
-              )}
+              {isCreatingBox ? <><Loader2 size={14} className="animate-spin" /> Criando...</> : <><PlusCircle size={14} /> Criar Caixas Agora</>}
             </button>
           </div>
         )}

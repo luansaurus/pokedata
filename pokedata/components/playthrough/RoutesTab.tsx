@@ -17,7 +17,6 @@ interface Props {
   collectedItems: Record<number, boolean>;
   onTogglePoke: (pokemonId: number) => void;
   onToggleItem: (itemId: number) => void;
-  // CORREÇÃO: Propriedade adicionada na interface
   onOpenPokemon: (pokemonId: number, name: string, sprite: string) => void;
 }
 
@@ -127,22 +126,31 @@ export default function RoutesTab({ routes, gameApiName, caughtMap, collectedIte
                     
                     {uniquePokemon.map((enc) => {
                       const caught = caughtMap[enc.pokemon_id]?.caught ?? false;
-                      const hasSlot = !!caughtMap[enc.pokemon_id];
                       const encounterData = enc as any; 
+                      const hasSlot = !!caughtMap[enc.pokemon_id];
 
                       return (
-                        <div key={enc.pokemon_id} className={`w-full flex items-center gap-3 px-5 py-3 transition-colors text-left ${hasSlot ? "hover:bg-gray-800/80 cursor-pointer" : "opacity-50"}`}>
-                          <button onClick={() => onTogglePoke(enc.pokemon_id)} disabled={!hasSlot} className="shrink-0 p-1 hover:scale-110 transition-transform disabled:cursor-not-allowed">
+                        <div key={enc.pokemon_id} className={`w-full flex items-center gap-3 px-5 py-3 transition-colors text-left hover:bg-gray-800/80 cursor-pointer ${!hasSlot && !caught ? "opacity-70" : ""}`}>
+                          
+                          <button 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onTogglePoke(enc.pokemon_id);
+                            }} 
+                            className="shrink-0 p-1 hover:scale-110 transition-transform relative z-20"
+                          >
                             {caught ? <CheckCircle2 size={24} className="text-emerald-400" strokeWidth={3} /> : <Circle size={24} className="text-gray-600" strokeWidth={2.5} />}
                           </button>
                           
-                          {/* CORREÇÃO: Abre o modal clicando na área do Pokémon */}
                           <button 
                             onClick={() => onOpenPokemon(enc.pokemon_id, enc.name, enc.sprite_default)}
-                            className="flex flex-1 items-center gap-3 cursor-pointer text-left overflow-hidden group"
+                            className="flex flex-1 items-center gap-3 cursor-pointer text-left overflow-hidden group relative"
                           >
-                            <div className="w-10 h-10 bg-gray-950 rounded-xl border border-gray-800 flex items-center justify-center shrink-0 shadow-inner group-hover:border-[#00E5FF] transition-colors">
+                            <div className="w-10 h-10 bg-gray-950 rounded-xl border border-gray-800 flex items-center justify-center shrink-0 shadow-inner group-hover:border-[#00E5FF] transition-colors relative">
                               <img src={enc.sprite_default} alt={enc.name} className={`w-8 h-8 object-contain rendering-pixelated ${!caught && "grayscale opacity-70"}`} />
+                              {!hasSlot && !caught && (
+                                <div className="absolute -top-1 -right-1 w-3 h-3 bg-poke-yellow border-2 border-gray-950 rounded-full" title="Pokémon Extra / Post-Game"></div>
+                              )}
                             </div>
                             <div className="flex flex-col flex-1 min-w-0">
                               <span className="text-xs font-black uppercase text-white truncate group-hover:text-[#00E5FF] transition-colors">{enc.name.replace(/-/g, " ")}</span>

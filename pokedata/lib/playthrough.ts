@@ -348,3 +348,35 @@ export async function toggleItemCollected(userId: string, gameId: number, itemId
   const { error } = await supabase.from("user_item_progress").upsert({ user_id: userId, game_id: gameId, item_id: itemId, collected }, { onConflict: "user_id,game_id,item_id" });
   if (error) throw error;
 }
+
+// --- FUNÇÕES PARA AS CAPTURAS EXTRAS (POST-GAME) ---
+
+export async function fetchExtraCatchesMap(userId: string, gameApiName: string) {
+  const { data } = await supabase
+    .from("playthrough_extra_catches")
+    .select("pokemon_id, id")
+    .eq("user_id", userId)
+    .eq("game_api_name", gameApiName);
+
+  const map: Record<number, { slotId: string; caught: boolean; isExtra: boolean }> = {};
+  data?.forEach(row => {
+    map[row.pokemon_id] = { slotId: row.id, caught: true, isExtra: true };
+  });
+  return map;
+}
+
+export async function toggleExtraCatch(userId: string, gameApiName: string, pokemonId: number, isCaught: boolean) {
+  if (isCaught) {
+    await supabase.from("playthrough_extra_catches").insert({
+      user_id: userId,
+      game_api_name: gameApiName,
+      pokemon_id: pokemonId
+    });
+  } else {
+    await supabase.from("playthrough_extra_catches")
+      .delete()
+      .eq("user_id", userId)
+      .eq("game_api_name", gameApiName)
+      .eq("pokemon_id", pokemonId);
+  }
+}
