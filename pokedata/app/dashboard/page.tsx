@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
-import { Loader2, Zap, Shield, Heart, Search, Dices, ArrowRight, Sparkles } from "lucide-react";
+import { Loader2, Zap, Shield, Heart, Search, Dices, ArrowRight, Sparkles, Map, Gamepad2, Play, ChevronRight } from "lucide-react";
 import Header from "../../components/Header";
 import Link from "next/link";
 import PokopiaLinkCard from "../../components/PokopiaLinkCard";
@@ -19,6 +19,9 @@ export default function DashboardPage() {
   const [searchResults, setSearchResults] = useState<{ id: number; name: string; sprite_default: string; is_default: boolean; form_name: string | null }[]>([]);
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
+
+  // NOVO: Estado para o último jogo jogado
+  const [lastGame, setLastGame] = useState<{api_name: string, title: string, logo: string} | null>(null);
 
   // Estados para o Pokémon Aleatório
   const [randomForms, setRandomForms] = useState<any[]>([]);
@@ -89,8 +92,19 @@ export default function DashboardPage() {
           if (types.length > 0) setThemeColor(types[0].type.color);
         }
       }
+
+      // 4. Busca o último Playthrough acessado
+      const savedGame = localStorage.getItem("lastPlaythroughGame");
+      if (savedGame) {
+        const { data: gData } = await supabase
+          .from("games")
+          .select("api_name, title, logo")
+          .eq("api_name", savedGame)
+          .single();
+        if (gData) setLastGame(gData);
+      }
       
-      // 4. Inicia com uma espécie aleatória
+      // 5. Inicia com uma espécie aleatória
       await fetchRandomPokemon();
       
       setLoading(false);
@@ -169,7 +183,7 @@ const handleSelectResult = (name: string) => {
 
       <main className="max-w-5xl mx-auto px-4 py-6 pokedex-paper rounded-3xl border-4 border-gray-950 shadow-neo">
         
-        {/* BARRA DE PESQUISA CORRIGIDA (z-10 no lugar de z-40) */}
+        {/* BARRA DE PESQUISA */}
         <div className="mb-8 bg-gray-800 p-6 rounded-2xl border-4 border-gray-950 shadow-neo relative z-10">
           <h2 className="text-lg font-black text-white mb-4 uppercase tracking-widest flex items-center gap-2">
             <Search className="text-poke-yellow" /> Pesquisa de Espécie
@@ -219,6 +233,35 @@ const handleSelectResult = (name: string) => {
             </button>
           </form>
         </div>
+
+        {/* BANNER DE CONTINUAR JORNADA (Aparece se houver último jogo salvo) */}
+        {lastGame && (
+          <div className="mb-8 animate-fade-in">
+            <h2 className="text-xs font-black uppercase tracking-widest text-gray-500 mb-3 flex items-center gap-2">
+              <Play size={14} className="text-[#00E5FF]" /> Último Jogo Acessado
+            </h2>
+            <Link href={`/playthrough/${lastGame.api_name}`}>
+              <div className="bg-gradient-to-r from-gray-800 to-gray-900 border-4 border-[#00E5FF] rounded-3xl p-5 sm:p-8 shadow-[8px_8px_0px_0px_rgba(0,229,255,1)] hover:translate-x-1 hover:-translate-y-1 hover:shadow-[12px_12px_0px_0px_rgba(0,229,255,1)] transition-all duration-300 group flex items-center justify-between cursor-pointer">
+                <div className="flex items-center gap-4 sm:gap-6">
+                  {lastGame.logo ? (
+                    <img src={lastGame.logo} alt={lastGame.title} className="w-20 sm:w-32 object-contain drop-shadow-md group-hover:scale-110 transition-transform" />
+                  ) : (
+                    <div className="w-20 h-20 bg-gray-950 rounded-xl flex items-center justify-center border-2 border-gray-800">
+                      <Gamepad2 size={32} className="text-gray-600" />
+                    </div>
+                  )}
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-[#00E5FF] mb-1 drop-shadow">Continuar Jornada</p>
+                    <h3 className="text-lg sm:text-2xl font-black uppercase tracking-widest text-white">{lastGame.title}</h3>
+                  </div>
+                </div>
+                <div className="hidden sm:flex bg-gray-950 p-3 rounded-xl border-2 border-gray-800 group-hover:bg-[#00E5FF] group-hover:border-gray-950 transition-colors">
+                  <ChevronRight size={24} className="text-gray-500 group-hover:text-gray-950" strokeWidth={3} />
+                </div>
+              </div>
+            </Link>
+          </div>
+        )}
 
         {/* CARDS DE ESTATÍSTICA E LINKS (Grid principal) */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 items-stretch">
