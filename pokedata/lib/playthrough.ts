@@ -102,7 +102,7 @@ export function sortRoutes(routes: RouteGroup[], mode: SortMode): RouteGroup[] {
   if (mode === "progression") {
     sorted.sort((a, b) => (a.location_order ?? 999) - (b.location_order ?? 999));
   } else if (mode === "type") {
-    const typeOrder = ["route", "city", "forest", "cave", "water", "other"];
+    const typeOrder = ["route", "city", "forest", "cave", "water", "wild-area", "other"];
     sorted.sort((a, b) => {
       const typeCompare = typeOrder.indexOf(a.location_type) - typeOrder.indexOf(b.location_type);
       if (typeCompare !== 0) return typeCompare;
@@ -165,13 +165,11 @@ export async function searchPokemonInGame(gameApiName: string, query: string): P
   const { data: gameRow } = await supabase.from("games").select("*").eq("api_name", gameApiName).maybeSingle();
   if (!gameRow) return [];
 
-  // 1. Busca flexível pela Pokedex (Tenta achar pelo version_group OU api_name)
   let vgQuery = gameRow.version_group ? `version_group_name.eq.${gameRow.version_group}` : "";
   let apiQuery = `version_group_name.eq.${gameRow.api_name}`;
   let orQuery = vgQuery ? `${vgQuery},${apiQuery}` : apiQuery;
   const { data: dexRow } = await supabase.from("game_pokedexes").select("id").or(orQuery).maybeSingle();
 
-  // 2. Traz o pokemon digitado + array de games dele
   const { data: matches } = await supabase
     .from("pokemon")
     .select("id, name, sprite_default, base_species_id, games")
@@ -182,14 +180,12 @@ export async function searchPokemonInGame(gameApiName: string, query: string): P
 
   let validMatches = matches;
 
-  // 3. CAMADA 1 DE FILTRO: Tabela de Pokedex
   if (dexRow) {
     const matchIds = matches.map(m => m.id);
     const { data: dexCheck } = await supabase.from("game_pokedex_pokemon").select("pokemon_id").eq("pokedex_id", dexRow.id).in("pokemon_id", matchIds);
     const dexSet = new Set((dexCheck || []).map(d => d.pokemon_id));
     validMatches = matches.filter(m => dexSet.has(m.id));
   } else {
-    // CAMADA 2 DE FILTRO: Usa o array "games" para barrar as gerações futuras
     let siblingQuery = supabase.from("games").select("api_name").neq("id", gameRow.id);
     if (gameRow.version_group_id) siblingQuery = siblingQuery.eq("version_group_id", gameRow.version_group_id);
     else if (gameRow.version_group) siblingQuery = siblingQuery.eq("version_group", gameRow.version_group);
@@ -222,7 +218,6 @@ export async function searchPokemonInGame(gameApiName: string, query: string): P
   const myFamilies = new Set<number>();
   const siblingFamilies = new Set<number>();
 
-  // Mapeia famílias para checar exclusividade
   if (siblingRow) {
     const [myAll, sibAll] = await Promise.all([
       supabase.from("game_route_encounters").select("pokemon:pokemon_id(base_species_id, id)").eq("game_id", gameRow.id),
@@ -240,9 +235,6 @@ export async function searchPokemonInGame(gameApiName: string, query: string): P
 
     if (locs.length === 0 && siblingRow) {
       const baseId = p.base_species_id || p.id;
-      
-      // CHECAGEM DE EXCLUSIVIDADE:
-      // Tenta cruzar as rotas da família. Se falhar, usa o array "games" como plano B.
       if (siblingFamilies.has(baseId) && !myFamilies.has(baseId)) {
         exclusiveToGame = siblingRow.title;
       } else if (p.games && Array.isArray(p.games)) {
@@ -259,7 +251,7 @@ export async function searchPokemonInGame(gameApiName: string, query: string): P
 }
 
 // ==========================================
-// ABA DE EXCLUSIVOS (LÓGICA BLINDADA)
+// ABA DE EXCLUSIVOS (REFEITA PARA 100% DE PRECISÃO)
 // ==========================================
 export interface VersionExclusive {
   pokemon_id: number;
@@ -269,88 +261,83 @@ export interface VersionExclusive {
 }
 
 export async function fetchVersionExclusives(gameApiName: string): Promise<VersionExclusive[]> {
-  const { data: gameRow, error: gameErr } = await supabase.from("games").select("*").eq("api_name", gameApiName).maybeSingle();
-  if (gameErr || !gameRow) return [];
+  // 1. Busca os detalhes do jogo atual
+  const { data: currentGame } = await supabase
+    .from("games")
+    .select("id, title, version_group")
+    .eq("api_name", gameApiName)
+    .single();
 
-  let siblingQuery = supabase.from("games").select("id, title, api_name").neq("id", gameRow.id);
-  if (gameRow.version_group_id) siblingQuery = siblingQuery.eq("version_group_id", gameRow.version_group_id);
-  else if (gameRow.version_group) siblingQuery = siblingQuery.eq("version_group", gameRow.version_group);
-  
-  const { data: siblingGames } = await siblingQuery;
-  
-  // TRAVA DE SEGURANÇA: Se não tem jogo irmão cadastrado, não tem como ter exclusivos. Retorna vazio.
-  if (!siblingGames || siblingGames.length === 0) return [];
-  const siblingRow = siblingGames[0];
+  if (!currentGame) return [];
 
-  let vgQuery = gameRow.version_group ? `version_group_name.eq.${gameRow.version_group}` : "";
-  let apiQuery = `version_group_name.eq.${gameRow.api_name}`;
-  let orQuery = vgQuery ? `${vgQuery},${apiQuery}` : apiQuery;
-  const { data: dexRow } = await supabase.from("game_pokedexes").select("id").or(orQuery).maybeSingle();
+  // 2. Busca os "irmãos" desse jogo (Ex: Blue se o atual for Red, Shield se for Sword)
+  const { data: siblings } = await supabase
+    .from("games")
+    .select("id, title")
+    .eq("version_group", currentGame.version_group)
+    .neq("id", currentGame.id);
 
+  if (!siblings || siblings.length === 0) return [];
+  const siblingRow = siblings[0];
+
+  // 3. Puxa as rotas de ambos os jogos e cruza as famílias evolutivas
   const [myEncounters, siblingEncounters] = await Promise.all([
-    supabase.from("game_route_encounters").select("pokemon:pokemon_id(base_species_id, id)").eq("game_id", gameRow.id),
-    supabase.from("game_route_encounters").select("pokemon:pokemon_id(base_species_id, id)").eq("game_id", siblingRow.id)
+    supabase.from("game_route_encounters").select("pokemon:pokemon_id(base_species_id, id)").eq("game_id", currentGame.id),
+    supabase.from("game_route_encounters").select("pokemon_id, game_id, pokemon:pokemon_id(id, name, sprite_default, base_species_id)").eq("game_id", siblingRow.id)
   ]);
 
   const myFamilies = new Set<number>();
-  const siblingFamilies = new Set<number>();
-
-  (myEncounters.data || []).forEach((e: any) => myFamilies.add(e.pokemon?.base_species_id || e.pokemon?.id));
-  (siblingEncounters.data || []).forEach((e: any) => siblingFamilies.add(e.pokemon?.base_species_id || e.pokemon?.id));
+  (myEncounters.data || []).forEach((e: any) => {
+    const poke = Array.isArray(e.pokemon) ? e.pokemon[0] : e.pokemon;
+    if (poke) myFamilies.add(poke.base_species_id || poke.id);
+  });
 
   const exclusivesMap = new Map<number, VersionExclusive>();
 
-  if (dexRow) {
-    const { data: dexPokes } = await supabase
-      .from("game_pokedex_pokemon")
-      .select("pokemon_id, pokemon!inner(id, name, sprite_default, base_species_id, games)")
-      .eq("pokedex_id", dexRow.id);
-
-    (dexPokes || []).forEach((dp: any) => {
-      const poke = dp.pokemon;
-      if (!poke) return;
-      const baseId = poke.base_species_id || poke.id;
-      if (siblingFamilies.has(baseId) && !myFamilies.has(baseId)) {
-        exclusivesMap.set(poke.id, { pokemon_id: poke.id, name: poke.name, sprite_default: poke.sprite_default, exclusive_to: siblingRow.title });
-      } else if (poke.games && Array.isArray(poke.games) && !poke.games.includes(gameRow.api_name) && poke.games.includes(siblingRow.api_name)) {
-        exclusivesMap.set(poke.id, { pokemon_id: poke.id, name: poke.name, sprite_default: poke.sprite_default, exclusive_to: siblingRow.title });
-      }
-    });
-  }
-
-  if (exclusivesMap.size === 0) {
-    const { data: fallbackPokes } = await supabase
-      .from("pokemon")
-      .select("id, name, sprite_default, base_species_id, games")
-      .contains("games", [siblingRow.api_name]);
-
-    (fallbackPokes || []).forEach((poke: any) => {
-      if (poke.games && Array.isArray(poke.games) && !poke.games.includes(gameRow.api_name)) {
-        exclusivesMap.set(poke.id, { pokemon_id: poke.id, name: poke.name, sprite_default: poke.sprite_default, exclusive_to: siblingRow.title });
-      }
-    });
-  }
+  // 4. O CÁLCULO DE EXCLUSIVIDADE:
+  (siblingEncounters.data || []).forEach((enc: any) => {
+    const pokeData = Array.isArray(enc.pokemon) ? enc.pokemon[0] : enc.pokemon;
+    if (!pokeData) return;
+    
+    const baseId = pokeData.base_species_id || pokeData.id;
+    
+    // Se a família existe nas rotas do IRMÃO, mas NÃO existe nas rotas do MEU JOGO, ele é exclusivo!
+    if (!myFamilies.has(baseId)) {
+      exclusivesMap.set(pokeData.id, {
+        pokemon_id: pokeData.id,
+        name: pokeData.name,
+        sprite_default: pokeData.sprite_default,
+        exclusive_to: siblingRow.title
+      });
+    }
+  });
 
   return Array.from(exclusivesMap.values()).sort((a, b) => a.pokemon_id - b.pokemon_id);
 }
 
 // ==========================================
-// ITENS
+// ITENS (CORRIGIDO PARA NOVA TABELA user_collected_items)
 // ==========================================
 export async function fetchItemProgress(userId: string, gameId: number): Promise<Record<number, boolean>> {
-  const { data } = await supabase.from("user_item_progress").select("item_id, collected").eq("user_id", userId).eq("game_id", gameId);
+  const { data } = await supabase.from("user_collected_items").select("item_id").eq("user_id", userId).eq("game_id", gameId);
   const map: Record<number, boolean> = {};
-  (data ?? []).forEach((r: any) => { map[r.item_id] = r.collected; });
+  (data ?? []).forEach((r: any) => { map[r.item_id] = true; });
   return map;
 }
 
 export async function toggleItemCollected(userId: string, gameId: number, itemId: number, collected: boolean) {
-  const { error } = await supabase.from("user_item_progress").upsert({ user_id: userId, game_id: gameId, item_id: itemId, collected }, { onConflict: "user_id,game_id,item_id" });
-  if (error) throw error;
+  if (collected) {
+    const { error } = await supabase.from("user_collected_items").insert({ user_id: userId, game_id: gameId, item_id: itemId });
+    if (error) console.error("Erro ao inserir item:", error);
+  } else {
+    const { error } = await supabase.from("user_collected_items").delete().eq("user_id", userId).eq("game_id", gameId).eq("item_id", itemId);
+    if (error) console.error("Erro ao remover item:", error);
+  }
 }
 
-// --- FUNÇÕES PARA AS CAPTURAS EXTRAS (POST-GAME) ---
-
+// ==========================================
+// FUNÇÕES PARA AS CAPTURAS EXTRAS (POST-GAME)
+// ==========================================
 export async function fetchExtraCatchesMap(userId: string, gameApiName: string) {
   const { data } = await supabase
     .from("playthrough_extra_catches")

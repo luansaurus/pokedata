@@ -1,33 +1,34 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link"; // <-- Importado o Link
 import Header from "../../../components/Header";
 import { supabase } from "../../../lib/supabase";
-import { Loader2, AlertTriangle, MapPin, Swords, Map, ArrowRightLeft, PlusCircle } from "lucide-react";
+import { Loader2, AlertTriangle, MapPin, Swords, Map, ArrowRightLeft, PlusCircle, ArrowLeft } from "lucide-react"; // <-- Importado ArrowLeft
 import { 
   fetchPlaythroughRoutes, fetchCaughtStatusMap, toggleCaught, 
   fetchItemProgress, toggleItemCollected, RouteGroup, 
   fetchVersionExclusives, VersionExclusive,
-  fetchExtraCatchesMap, toggleExtraCatch // <-- NOVAS FUNÇÕES IMPORTADAS
+  fetchExtraCatchesMap, toggleExtraCatch
 } from "../../../lib/playthrough";
 
 import RoutesTab from "../../../components/playthrough/RoutesTab";
 import GymsTab from "../../../components/playthrough/GymsTab";
 import ExclusivesTab from "../../../components/playthrough/ExclusivesTab";
+import ItemsTab from "../../../components/playthrough/ItemsTab"; // Caso já esteja usando a de itens
 import PokemonModal from "../../../components/playthrough/PokemonModal";
 
 export default function PlaythroughPage() {
   const params = useParams();
   const gameApiName = params?.game ? (Array.isArray(params.game) ? params.game[0] : params.game) : "";
 
-  const [activeTab, setActiveTab] = useState<"routes" | "gyms" | "exclusives">("routes");
+  const [activeTab, setActiveTab] = useState<"routes" | "gyms" | "exclusives" | "items">("routes");
   const [routes, setRoutes] = useState<RouteGroup[]>([]);
   const [trainers, setTrainers] = useState<any[]>([]);
   const [exclusives, setExclusives] = useState<VersionExclusive[]>([]);
   const [gameId, setGameId] = useState<number | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
 
-  // NOVO: Adicionado 'isExtra' opcional no estado do mapa de capturas
   const [caughtMap, setCaughtMap] = useState<Record<number, { slotId: string; caught: boolean; isExtra?: boolean }>>({});
   const [collectedItems, setCollectedItems] = useState<Record<number, boolean>>({});
   const [defeatedTrainers, setDefeatedTrainers] = useState<Record<string, boolean>>({});
@@ -53,11 +54,10 @@ export default function PlaythroughPage() {
       if (gameError) console.error("Erro ao buscar jogo:", gameError);
       setGameId(gameRow?.id ?? null);
 
-      // NOVO: Busca os extras e as caixas normais simultaneamente
       const [routesData, caughtData, extraData, itemProgressData, trainersData, exclusivesData] = await Promise.all([
         fetchPlaythroughRoutes(gameApiName),
         user ? fetchCaughtStatusMap(user.id, gameApiName) : Promise.resolve({}),
-        user ? fetchExtraCatchesMap(user.id, gameApiName) : Promise.resolve({}), // Busca os extras da nova tabela
+        user ? fetchExtraCatchesMap(user.id, gameApiName) : Promise.resolve({}),
         user && gameRow ? fetchItemProgress(user.id, gameRow.id) : Promise.resolve({}),
         supabase
           .from("trainers")
@@ -78,10 +78,7 @@ export default function PlaythroughPage() {
       ]);
 
       setRoutes(routesData);
-      
-      // Mescla os dados das Caixas (caughtData) com os dados Extracurriculares (extraData)
       setCaughtMap({ ...caughtData, ...extraData });
-      
       setCollectedItems(itemProgressData);
       setExclusives(exclusivesData);
 
@@ -181,39 +178,26 @@ export default function PlaythroughPage() {
     }
   };
 
-  // ==========================================
-  // INTELIGÊNCIA DIVIDIDA (Caixas Nativas vs Extras)
-  // ==========================================
   const handleTogglePoke = async (pokemonId: number) => {
     try {
       let entry = caughtMap[pokemonId];
       
-      // CENÁRIO 1: O Pokémon nunca foi clicado e não tem slot nativo (É um Extra novo)
       if (!entry) {
         if (!userId || !gameApiName) return;
 
-        // Atualiza a tela instantaneamente
         setCaughtMap(prev => ({ ...prev, [pokemonId]: { slotId: "extra", caught: true, isExtra: true } }));
-
-        // Salva na tabela paralela silenciosamente
         await toggleExtraCatch(userId, gameApiName, pokemonId, true);
         return;
       }
 
       const newCaught = !entry.caught;
-
-      // Atualiza a tela instantaneamente
       setCaughtMap((prev) => ({ ...prev, [pokemonId]: { ...prev[pokemonId], caught: newCaught } }));
 
-      // CENÁRIO 2: O Pokémon já era um Extra (Salva/Deleta na tabela paralela)
       if (entry.isExtra) {
         await toggleExtraCatch(userId!, gameApiName, pokemonId, newCaught);
-      } 
-      // CENÁRIO 3: O Pokémon tem um Slot Nativo nas Caixas (Salva na tabela user_box_slots)
-      else {
+      } else {
         await toggleCaught(entry.slotId, newCaught);
       }
-
     } catch (err: any) {
       console.error("Erro interno:", err);
       alert("Erro ao salvar captura: " + err.message);
@@ -247,6 +231,16 @@ export default function PlaythroughPage() {
       <Header />
       <main className="max-w-4xl mx-auto px-4 py-8">
         
+        {/* BOTÃO DE VOLTAR */}
+        <div className="mb-6">
+          <Link 
+            href="/playthrough" 
+            className="inline-flex items-center gap-2 px-4 py-2 bg-gray-800 border-2 border-gray-950 rounded-xl text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:border-gray-700 transition-all shadow-neo active:translate-y-0.5"
+          >
+            <ArrowLeft size={16} /> Voltar ao Menu de Jogos
+          </Link>
+        </div>
+
         <div className="bg-gray-800 border-4 border-gray-950 p-6 rounded-3xl shadow-neo mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
           <div>
             <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-widest text-white flex items-center gap-3">
