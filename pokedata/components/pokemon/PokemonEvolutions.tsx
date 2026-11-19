@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, ArrowRight } from "lucide-react";
 import { supabase } from "../../lib/supabase";
+import { pokeFetch } from "../../lib/pokeapi";
 
 interface PokemonEvolutionsProps {
   speciesUrl: string;
@@ -112,17 +113,17 @@ function fanAngle(index: number, total: number): number {
 export default function PokemonEvolutions({ speciesUrl, activePokemon, accentColor, onChangePokemon, compactMode = false }: PokemonEvolutionsProps) {
   const [roots, setRoots] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const fetchEvoChain = async () => {
       try {
         setLoading(true);
+        setFailed(false);
 
-        const resSpecies = await fetch(speciesUrl);
-        const speciesData = await resSpecies.json();
-
-        const resChain = await fetch(speciesData.evolution_chain.url);
-        const chainData = await resChain.json();
+        const speciesData = await pokeFetch(speciesUrl);
+        const chainData = await pokeFetch(speciesData.evolution_chain.url);
 
         // guardamos a lista de condições BRUTAS (dedup por assinatura), não mais um único
         // "método principal + alternativas" pré-mesclado — a divisão por variante acontece depois
@@ -281,14 +282,24 @@ const resolveChildrenFor = (poke: any) => {
         setRoots(rootPokes);
       } catch (e) {
         console.error(e);
+        setFailed(true);
       } finally {
         setLoading(false);
       }
     };
     fetchEvoChain();
-  }, [speciesUrl]);
+  }, [speciesUrl, reloadKey]);
 
   if (loading) return <div className="flex justify-center py-10"><Loader2 className="animate-spin text-poke-red w-10 h-10" /></div>;
+
+  if (failed) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-10 text-center">
+        <p className="text-sm font-black uppercase tracking-wider text-gray-600">Não foi possível carregar a cadeia evolutiva.</p>
+        <button onClick={() => setReloadKey((k) => k + 1)} className="btn-neo bg-gray-900 text-white px-5 py-2 rounded-xl text-xs">Tentar novamente</button>
+      </div>
+    );
+  }
 
   return (
     <div className={`flex flex-col items-center gap-8 py-6 animate-fade-in overflow-x-auto custom-scrollbar ${compactMode ? 'scale-90 origin-top' : ''}`}>

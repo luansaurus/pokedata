@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { Loader2, MapPin, AlertCircle, Gamepad2, Layers, Pickaxe, Footprints, RefreshCcw, ArrowRightLeft, HelpCircle, Plus, Trash2, X, Lock } from "lucide-react";
 import { useUser } from "../../contexts/UserContext";
 import { supabase } from "../../lib/supabase";
+import { pokeFetch } from "../../lib/pokeapi";
 
 const NO_ENCOUNTER_DATA_GROUPS = new Set([
   "sword-shield",
@@ -141,12 +142,10 @@ export default function PokemonEncounters({
     try {
       setLoading(true);
 
-      const speciesRes = await fetch(pokemonData.species.url);
-      const speciesData = await speciesRes.json();
+      const speciesData = await pokeFetch(pokemonData.species.url);
       setEvolvesFrom(speciesData.evolves_from_species?.name || null);
 
-      const res = await fetch(encountersUrl);
-      const wildData = await res.json();
+      const wildData = await pokeFetch(encountersUrl);
 
       const { data: formRow } = await supabase
         .from("pokemon")

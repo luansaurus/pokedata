@@ -4,7 +4,8 @@ import { useEffect, useState, use } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Header from "../../../components/Header";
 import { supabase } from "../../../lib/supabase";
-import { Loader2, AlertCircle, Search, ChevronLeft, ChevronRight, Crown, Star, Sparkles, Volume2 } from "lucide-react";
+import { pokeFetch } from "../../../lib/pokeapi";
+import { Loader2, AlertCircle, RotateCcw, Search, ChevronLeft, ChevronRight, Crown, Star, Sparkles, Volume2 } from "lucide-react";
 
 import PokemonOverview from "../../../components/pokemon/PokemonOverview";
 import PokemonMoves from "../../../components/pokemon/PokemonMoves";
@@ -76,82 +77,132 @@ export default function PokemonDetailPage({ params }: { params: Promise<{ pokemo
     audio.play().catch(() => {});
   };
 
+  // Evita que uma consulta ao banco pendurada trave a tela para sempre.
+  const withTimeout = <T,>(p: PromiseLike<T>, ms: number): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error("timeout")), ms);
+      Promise.resolve(p).then(
+        (v) => { clearTimeout(t); resolve(v); },
+        (e) => { clearTimeout(t); reject(e); },
+      );
+    });
+
+  // Dados auxiliares (tipos, jogos e lista para a busca): carregam uma vez, em
+  // paralelo, e NÃO bloqueiam a tela do Pokémon.
   useEffect(() => {
-    const fetchPokemonDetails = async () => {
-      setIsFetching(true); 
-      try {
-        const { data: typeData } = await supabase.from("type").select("*");
-        if (typeData) setDbTypes(typeData);
+    let cancelled = false;
+    (async () => {
+      const [typeRes, gameRes] = await Promise.all([
+        withTimeout(supabase.from("type").select("*"), 12000).catch(() => null),
+        withTimeout(supabase.from("games").select("*").order("id"), 12000).catch(() => null),
+      ]);
+      if (cancelled) return;
+      if (typeRes?.data) setDbTypes(typeRes.data);
+      if (gameRes?.data) setDbGames(gameRes.data);
 
-        const { data: gameData } = await supabase.from("games").select("*").order("id");
-        if (gameData) setDbGames(gameData);
-
-        if (allPokemon.length === 0) {
-          let allPokeData: any[] = [];
-          let fromPoke = 0;
-          let hasMorePoke = true;
-          while (hasMorePoke) {
-            const { data: pokes, error: pokeError } = await supabase.from("pokemon").select("id, name").eq("is_default", true).order("id").range(fromPoke, fromPoke + 999);
-            if (pokeError) break;
-            if (pokes && pokes.length > 0) {
-              allPokeData = [...allPokeData, ...pokes];
-              fromPoke += 1000;
-              if (pokes.length < 1000) hasMorePoke = false;
-            } else {
-              hasMorePoke = false;
-            }
-          }
-          setAllPokemon(allPokeData);
+      let allPokeData: any[] = [];
+      let fromPoke = 0;
+      let hasMorePoke = true;
+      while (hasMorePoke) {
+        const res = await withTimeout(
+          supabase.from("pokemon").select("id, name").eq("is_default", true).order("id").range(fromPoke, fromPoke + 999),
+          12000,
+        ).catch(() => null);
+        if (!res || res.error) break;
+        const pokes = res.data;
+        if (pokes && pokes.length > 0) {
+          allPokeData = [...allPokeData, ...pokes];
+          fromPoke += 1000;
+          if (pokes.length < 1000) hasMorePoke = false;
+        } else {
+          hasMorePoke = false;
         }
+      }
+      if (!cancelled) setAllPokemon(allPokeData);
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
-        const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${currentPokemon}`);
-        if (!res.ok) throw new Error();
-        const pokeJson = await res.json();
+  const [reloadKey, setReloadKey] = useState(0);
+  const [errorMsg, setErrorMsg] = useState("");
 
-        const { data: dbPoke } = await supabase.from("pokemon").select("id, name, base_species_id, genus, is_legendary, is_mythical, form_name, cry_url").eq("name", currentPokemon).single();
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchPokemonDetails = async () => {
+      setIsFetching(true);
+      setError(false);
+      try {
+        // PokéAPI e banco em paralelo. O banco é opcional: se falhar, a página
+        // ainda abre só com os dados da PokéAPI.
+        const [pokeJson, dbRes] = await Promise.all([
+          pokeFetch(`https://pokeapi.co/api/v2/pokemon/${currentPokemon}`),
+          withTimeout(
+            supabase.from("pokemon").select("id, name, base_species_id, genus, is_legendary, is_mythical, form_name, cry_url").eq("name", currentPokemon).single(),
+            10000,
+          ).catch(() => ({ data: null } as { data: any })),
+        ]);
+        if (cancelled) return;
+
+        const dbPoke = dbRes.data;
         if (dbPoke) {
           setDbPokemon(dbPoke);
           const speciesId = dbPoke.base_species_id || dbPoke.id;
 
           if (dbPoke.form_name && (dbPoke.form_name.includes("mega") || dbPoke.form_name.includes("gmax"))) {
             try {
-              const baseRes = await fetch(`https://pokeapi.co/api/v2/pokemon/${speciesId}`);
-              if (baseRes.ok) {
-                const baseJson = await baseRes.json();
-                pokeJson.moves = baseJson.moves; 
-              }
+              const baseJson = await pokeFetch(`https://pokeapi.co/api/v2/pokemon/${speciesId}`);
+              pokeJson.moves = baseJson.moves;
             } catch (e) { console.error(e); }
           }
+          if (cancelled) return;
           setData(pokeJson);
-          
-          const { data: relatedForms } = await supabase.from("pokemon").select("name, form_name, is_default").or(`id.eq.${speciesId},base_species_id.eq.${speciesId}`).order("id");
-          if (relatedForms) {
-            const cleanedForms = relatedForms.filter((f: any) => {
-              if (f.is_default) return true;
-              if (!f.form_name) return true;
-              return !/cap|cosplay|starter|totem|star|belle|phd|libre|spiky|partner|resolute|pirouette/i.test(f.form_name);
-            });
-            setForms(cleanedForms);
-          }
+          // Os dados principais já chegaram: libera a tela agora.
+          setLoading(false);
+          setIsFetching(false);
 
-          const { data: adjacentPokes } = await supabase.from("pokemon").select("id, name").in("id", [speciesId - 1, speciesId + 1]).eq("is_default", true);
-          if (adjacentPokes) {
-            setPrevPokemon(adjacentPokes.find(p => p.id === speciesId - 1) || null);
-            setNextPokemon(adjacentPokes.find(p => p.id === speciesId + 1) || null);
-          }
+          try {
+            const { data: relatedForms } = await withTimeout(
+              supabase.from("pokemon").select("name, form_name, is_default").or(`id.eq.${speciesId},base_species_id.eq.${speciesId}`).order("id"),
+              10000,
+            );
+            if (!cancelled && relatedForms) {
+              const cleanedForms = relatedForms.filter((f: any) => {
+                if (f.is_default) return true;
+                if (!f.form_name) return true;
+                return !/cap|cosplay|starter|totem|star|belle|phd|libre|spiky|partner|resolute|pirouette/i.test(f.form_name);
+              });
+              setForms(cleanedForms);
+            }
+
+            const { data: adjacentPokes } = await withTimeout(
+              supabase.from("pokemon").select("id, name").in("id", [speciesId - 1, speciesId + 1]).eq("is_default", true),
+              10000,
+            );
+            if (!cancelled && adjacentPokes) {
+              setPrevPokemon(adjacentPokes.find(p => p.id === speciesId - 1) || null);
+              setNextPokemon(adjacentPokes.find(p => p.id === speciesId + 1) || null);
+            }
+          } catch (e) { console.error(e); }
         } else {
           setData(pokeJson);
         }
       } catch (err) {
+        if (cancelled) return;
+        console.error(err);
+        setErrorMsg(err instanceof Error ? err.message : "Erro desconhecido");
         setError(true);
       } finally {
-        setLoading(false);
-        setIsFetching(false); 
+        if (!cancelled) {
+          setLoading(false);
+          setIsFetching(false);
+        }
       }
     };
     fetchPokemonDetails();
     setIsShiny(false);
-  }, [currentPokemon]);
+    return () => { cancelled = true; };
+  }, [currentPokemon, reloadKey]);
 
   const accentColor = data && dbTypes.length > 0 ? dbTypes.find(t => t.name === data.types[0].type.name)?.color || "#3B82F6" : "#3B82F6";
 
@@ -242,6 +293,14 @@ export default function PokemonDetailPage({ params }: { params: Promise<{ pokemo
           <div className="bg-red-900/80 border-4 border-gray-950 p-8 rounded-3xl text-center shadow-neo max-w-xl mx-auto mt-20">
             <AlertCircle className="w-16 h-16 text-poke-red mx-auto mb-4" />
             <h2 className="text-3xl font-black uppercase">Erro de Leitura</h2>
+            {errorMsg && <p className="mt-3 text-sm font-bold text-red-200">{errorMsg}</p>}
+            <p className="mt-2 text-xs font-bold text-red-300/80">Não foi possível carregar os dados deste Pokémon. Verifique sua conexão (ou bloqueadores de anúncio) e tente de novo.</p>
+            <button
+              onClick={() => { setLoading(true); setError(false); setReloadKey((k) => k + 1); }}
+              className="btn-neo mt-6 inline-flex items-center gap-2 bg-gray-900 text-white px-6 py-3 rounded-xl hover:bg-gray-800"
+            >
+              <RotateCcw size={16} strokeWidth={3} /> Tentar novamente
+            </button>
           </div>
         ) : (
           <div className="space-y-6">

@@ -3,35 +3,37 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import { supabase } from "../lib/supabase";
-import Link from "next/link";
-import { Zap, Shield, Loader2 } from "lucide-react";
+import LandingPage from "../components/LandingPage";
 
 export default function Home() {
   const router = useRouter();
-  const [isLoading, setIsLoading] = useState(true);
+  const [checking, setChecking] = useState(true);
 
   useEffect(() => {
     const checkUser = async () => {
       const { data: { session } } = await supabase.auth.getSession();
-      
-      // Se estiver logado, redireciona para o dashboard
+
       if (session) {
-        router.push("/dashboard");
+        // Logado: vai direto para o painel
+        router.replace("/dashboard");
       } else {
-        router.push("/login");
+        // Visitante: mostra a landing (a Pokédex e os guias não exigem login)
+        setChecking(false);
       }
     };
 
     checkUser();
   }, [router]);
 
-  // Mostra um loading enquanto verifica o usuário
-  if (isLoading) {
+  if (checking) {
     return (
       <div className="min-h-screen bg-gray-900 flex items-center justify-center">
         <Loader2 className="w-12 h-12 text-blue-500 animate-spin" />
       </div>
     );
   }
+
+  return <LandingPage />;
 }
