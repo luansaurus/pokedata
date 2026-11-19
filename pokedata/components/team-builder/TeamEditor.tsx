@@ -13,6 +13,7 @@ import PokemonSelectorModal from "./PokemonSelectorModal";
 import PokemonEditorModal from "./PokemonEditorModal";
 import TeamRandomizerModal from "./TeamRandomizerModal";
 import TeamAnalysis from "./TeamAnalysis";
+import AuthPromptModal from "../AuthPromptModal";
 
 interface GameInfo { id: number; api_name: string; title: string; supports_mega: boolean; supports_gmax: boolean; }
 
@@ -41,7 +42,6 @@ export default function TeamEditor({
   const [themeColor, setThemeColor] = useState("normal");
   const [isFormatLoaded, setIsFormatLoaded] = useState(false);
   const [teamMembers, setTeamMembers] = useState<any[]>([null, null, null, null, null, null]);
-  const LOCKED_FORMATS = ["champions"];
 
   const [isThemeDropdownOpen, setIsThemeDropdownOpen] = useState(false);
   const [isFormatDropdownOpen, setIsFormatDropdownOpen] = useState(false);
@@ -54,8 +54,9 @@ export default function TeamEditor({
 
   const [hasUnsavedChanges, setHasUnsavedChangesState] = useState(false);
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
 
-  // NOVO ESTADO: Controla os estados de feedback visual da persistência
+  // Controla os estados de feedback visual da persistência
   const [isSaving, setIsSaving] = useState<'idle' | 'saving' | 'saved'>('idle');
 
   const setHasUnsavedChanges = (v: boolean) => {
@@ -81,7 +82,8 @@ export default function TeamEditor({
 
   useEffect(() => {
     const fetchGames = async () => {
-      const { data } = await supabase.from("games").select("id, api_name, title, supports_mega, supports_gmax").order("id", { ascending: false });      if (data) {
+      const { data } = await supabase.from("games").select("id, api_name, title, supports_mega, supports_gmax").order("id", { ascending: false });
+      if (data) {
         setDbGames(data);
         if (lockedFormat) {
           setSelectedFormat(lockedFormat);
@@ -223,10 +225,13 @@ export default function TeamEditor({
 
   const handleSaveTeam = async () => {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return showNotification("Você precisa estar logado para salvar.", "error");
+    if (!user) {
+      setShowAuthModal(true);
+      return;
+    }
     if (!teamName.trim()) return showNotification("Dê um nome ao seu time!", "error");
 
-    setIsSaving('saving'); // 1. Ativa animação de carregamento
+    setIsSaving('saving');
 
     try {
       let teamId = currentTeamId;
@@ -261,11 +266,10 @@ export default function TeamEditor({
       }
 
       setHasUnsavedChanges(false);
-      setIsSaving('saved'); // 2. Feedback de concluído com sucesso
+      setIsSaving('saved');
       showNotification("Equipe salva com sucesso!", "success");
       onSaved?.();
       
-      // Congela por 1 segundo na tela para o usuário curtir o feedback visual de sucesso antes de fechar
       setTimeout(() => {
         onClose();
         setIsSaving('idle');
@@ -273,7 +277,7 @@ export default function TeamEditor({
 
     } catch (err) {
       console.error(err);
-      setIsSaving('idle'); // Restaura o botão original em caso de quebra catastrófica
+      setIsSaving('idle');
       showNotification("Erro ao salvar a equipe. Verifique o console.", "error");
     }
   };
@@ -374,6 +378,13 @@ export default function TeamEditor({
           </div>
         </div>
       )}
+
+      <AuthPromptModal
+        open={showAuthModal}
+        title="Salve sua Equipe"
+        message="Crie uma conta gratuita para salvar este time na nuvem e acessá-lo de qualquer dispositivo."
+        onClose={() => setShowAuthModal(false)}
+      />
 
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6 border-4 border-gray-950 bg-gray-800 p-6 rounded-3xl shadow-neo">
 
@@ -586,10 +597,19 @@ export default function TeamEditor({
           onClose={() => { setIsEditorOpen(false); setActiveSlotIndex(null); }}
           onSave={async (updatedPokemon: any) => {
             setHasUnsavedChanges(true);
+            const { data: { user } } = await supabase.auth.getUser();
+
+            // Visitante: mantém apenas no estado local até clicar em "Salvar Time"
+            if (!user) {
+              const newTeam = [...teamMembers];
+              newTeam[activeSlotIndex!] = updatedPokemon;
+              setTeamMembers(newTeam);
+              return;
+            }
+
             let tId = currentTeamId;
 
             if (!tId) {
-              const { data: { user } } = await supabase.auth.getUser();
               const teamPayload = {
                 name: teamName,
                 format: selectedFormat,
@@ -597,7 +617,7 @@ export default function TeamEditor({
                 description: teamDescription
               };
               const { data, error } = await supabase.from('teams')
-                .insert({ user_id: user?.id, ...teamPayload })
+                .insert({ user_id: user.id, ...teamPayload })
                 .select().single();
               if (!error && data) {
                 tId = data.id;

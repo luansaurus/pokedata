@@ -1,8 +1,10 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
-import { ChevronLeft, ChevronRight, Trash2, ArrowLeft, Loader2, Eye, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight, Trash2, ArrowLeft, Loader2, Eye, Sparkles, Save } from "lucide-react";
 import ConfirmModal from "../../components/ConfirmModal";
+import AuthPromptModal from "../../components/AuthPromptModal";
 import { useUser } from "../../contexts/UserContext";
+import { supabase } from "../../lib/supabase";
 import { loadUserBoxes, toggleSlotCaught, deleteBox } from "../../lib/homeOrganizer";
 import OrganizerSetup from "../../components/OrganizerSetup";
 import OrganizerList from "../../components/OrganizerList";
@@ -13,7 +15,9 @@ import MissingPokemonModal from "../../components/MissingPokemonModal";
 type View = "list" | "boxes" | "setup";
 
 export default function HomeOrganizerPage() {
-  const { profile } = useUser();
+  const { profile, loading: userLoading } = useUser();
+  const isGuest = !userLoading && !profile;
+
   const [view, setView] = useState<View>("list");
   const [selectedSettingsId, setSelectedSettingsId] = useState<string | null>(null);
   const [boxes, setBoxes] = useState<any[]>([]);
@@ -22,8 +26,9 @@ export default function HomeOrganizerPage() {
   const [confirmDeleteBox, setConfirmDeleteBox] = useState(false);
   const [deletingBox, setDeletingBox] = useState(false);
 
-  // Controle de abertura do novo Modal de Faltantes
+  // Controle de modais
   const [isMissingModalOpen, setIsMissingModalOpen] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
 
   const refreshBoxes = useCallback(async () => {
     if (!profile || !selectedSettingsId) return;
@@ -34,15 +39,56 @@ export default function HomeOrganizerPage() {
     setLoading(false);
   }, [profile, selectedSettingsId]);
 
+  // Carrega uma Box de demonstração (30 primeiros Pokémon) para visitantes testarem na tela
+  const loadDemoBox = useCallback(async () => {
+    setLoading(true);
+    const { data } = await supabase
+      .from("pokemon")
+      .select("id, name, sprite_default, sprite_shiny")
+      .eq("is_default", true)
+      .order("id", { ascending: true })
+      .limit(30);
+
+    if (data) {
+      const demoSlots = data.map((p, idx) => ({
+        id: `demo-slot-${p.id}`,
+        slot_index: idx + 1,
+        pokemon_id: p.id,
+        is_caught: false,
+        pokemon: p,
+      }));
+
+      setBoxes([
+        {
+          id: "demo-box-1",
+          box_name: "Box 1 — Demonstração (001–030)",
+          is_shiny: false,
+          user_box_slots: demoSlots,
+        },
+      ]);
+      setActiveIndex(0);
+    }
+    setLoading(false);
+  }, []);
+
   useEffect(() => {
-    if (view === "boxes") refreshBoxes();
-  }, [view, refreshBoxes]);
+    if (isGuest) {
+      setView("boxes");
+      loadDemoBox();
+    }
+  }, [isGuest, loadDemoBox]);
+
+  useEffect(() => {
+    if (!isGuest && view === "boxes") refreshBoxes();
+  }, [isGuest, view, refreshBoxes]);
 
   const activeBox = boxes[activeIndex];
 
   const handleToggle = async (slot: any) => {
     if (!slot?.id || !slot?.pokemon_id) return;
     const newCaught = !slot.is_caught;
+
+    // Atualiza na tela imediatamente (funciona tanto para logado quanto para visitante)
     setBoxes((prev) => {
       const copy = [...prev];
       const box = { ...copy[activeIndex] };
@@ -52,7 +98,11 @@ export default function HomeOrganizerPage() {
       copy[activeIndex] = box;
       return copy;
     });
-    await toggleSlotCaught(slot.id, newCaught);
+
+    // Só persiste no banco se estiver logado
+    if (profile) {
+      await toggleSlotCaught(slot.id, newCaught);
+    }
   };
 
   const [highlightedSlotId, setHighlightedSlotId] = useState<string | null>(null);
@@ -66,7 +116,7 @@ export default function HomeOrganizerPage() {
   const requestDeleteBox = () => setConfirmDeleteBox(true);
 
   const confirmDeleteBoxAction = async () => {
-    if (!activeBox) return;
+    if (!activeBox || !profile) return;
     setDeletingBox(true);
     await deleteBox(activeBox.id);
     setConfirmDeleteBox(false);
@@ -79,7 +129,7 @@ export default function HomeOrganizerPage() {
   const caughtSlots = activeBox?.user_box_slots?.filter((s: any) => s.pokemon_id && s.is_caught).length || 0;
   const completionPercentage = totalSlots > 0 ? Math.round((caughtSlots / totalSlots) * 100) : 0;
 
-  if (!profile) {
+  if (userLoading) {
     return (
       <div className="min-h-screen bg-gray-900 flex flex-col items-center justify-center gap-4 animate-fade-in">
         <Loader2 className="w-12 h-12 text-[#00E5FF] animate-spin" />
@@ -87,7 +137,7 @@ export default function HomeOrganizerPage() {
     );
   }
 
-  if (view === "list") {
+  if (!isGuest && view === "list") {
     return (
       <div className="min-h-screen bg-gray-900 pb-10 font-sans">
         <Header />
@@ -101,7 +151,7 @@ export default function HomeOrganizerPage() {
     );
   }
 
-  if (view === "setup") {
+  if (!isGuest && view === "setup") {
     return (
       <div className="min-h-screen bg-gray-900 pb-10 font-sans">
         <Header />
@@ -126,22 +176,41 @@ export default function HomeOrganizerPage() {
       <main className="max-w-5xl mx-auto flex flex-col gap-6 px-4 py-8">
         
         {/* TOP BAR NEO-BRUTALISTA */}
-        <div className="flex justify-between items-center bg-gray-800 border-4 border-gray-950 p-5 rounded-3xl shadow-neo">
-          <button 
-            onClick={() => setView("list")} 
-            className="flex items-center gap-2 font-black text-xs sm:text-sm uppercase tracking-widest text-gray-300 hover:text-[#00E5FF] transition-colors bg-gray-950 px-4 py-2.5 rounded-xl border-2 border-gray-900 shadow-inner hover:border-gray-800"
-          >
-            <ArrowLeft size={18} /> Outras caixas
-          </button>
-          
-          {activeBox && (
-            <button
-              onClick={requestDeleteBox}
-              className="bg-red-600 border-4 border-gray-950 p-2.5 rounded-xl hover:bg-red-500 shadow-neo active:translate-y-1 active:shadow-none transition-all group"
-              title="Excluir esta box"
-            >
-              <Trash2 size={18} className="text-white group-hover:scale-110 transition-transform" />
-            </button>
+        <div className="flex flex-wrap justify-between items-center gap-4 bg-gray-800 border-4 border-gray-950 p-5 rounded-3xl shadow-neo">
+          {isGuest ? (
+            <>
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-[#00E5FF]">Modo Demonstração</p>
+                <p className="text-xs sm:text-sm font-bold text-gray-300">
+                  Clique nos Pokémon abaixo para testar. Crie sua conta quando quiser salvar suas caixas!
+                </p>
+              </div>
+              <button
+                onClick={() => setShowAuthModal(true)}
+                className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 border-4 border-gray-950 rounded-xl font-black text-xs uppercase tracking-wider text-white shadow-neo active:translate-y-1 active:shadow-none transition-all shrink-0"
+              >
+                <Save size={16} /> Salvar Progresso
+              </button>
+            </>
+          ) : (
+            <>
+              <button 
+                onClick={() => setView("list")} 
+                className="flex items-center gap-2 font-black text-xs sm:text-sm uppercase tracking-widest text-gray-300 hover:text-[#00E5FF] transition-colors bg-gray-950 px-4 py-2.5 rounded-xl border-2 border-gray-900 shadow-inner hover:border-gray-800"
+              >
+                <ArrowLeft size={18} /> Outras caixas
+              </button>
+              
+              {activeBox && (
+                <button
+                  onClick={requestDeleteBox}
+                  className="bg-red-600 border-4 border-gray-950 p-2.5 rounded-xl hover:bg-red-500 shadow-neo active:translate-y-1 active:shadow-none transition-all group"
+                  title="Excluir esta box"
+                >
+                  <Trash2 size={18} className="text-white group-hover:scale-110 transition-transform" />
+                </button>
+              )}
+            </>
           )}
         </div>
 
@@ -254,6 +323,13 @@ export default function HomeOrganizerPage() {
           </div>
         )}
       </main>
+
+      <AuthPromptModal
+        open={showAuthModal}
+        title="Salve suas Caixas"
+        message="Crie uma conta gratuita para organizar sua Living Dex completa por jogo, forma ou shiny e salvar todas as capturas."
+        onClose={() => setShowAuthModal(false)}
+      />
 
       <ConfirmModal
         open={confirmDeleteBox}
