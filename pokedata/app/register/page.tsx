@@ -213,7 +213,7 @@ return (
                 className={`cursor-pointer rounded-lg border-2 p-1 transition-all ${isSelected ? "bg-gray-700 shadow-neo scale-110" : "hover:bg-gray-800"}`}
                 style={isSelected ? { borderColor: color1 } : {}}
               >
-                <img src={spriteUrl} alt={p.name} className="w-full rendering-pixelated" />
+                <img referrerPolicy="no-referrer"src={spriteUrl} alt={p.name} className="w-full rendering-pixelated" />
               </div>
             );
           })}

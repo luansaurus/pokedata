@@ -51,7 +51,7 @@ export default function PokemonSearchModal({ gameApiName, onClose, onJumpToRoute
             results.map((r) => (
               <div key={r.pokemon_id} className="border-b-2 border-gray-800 p-4">
                 <div className="flex items-center gap-3 mb-2">
-                  <img src={r.sprite_default} alt={r.name} className="w-10 h-10 object-contain rendering-pixelated" />
+                  <img referrerPolicy="no-referrer"src={r.sprite_default} alt={r.name} className="w-10 h-10 object-contain rendering-pixelated" />
                   <span className="font-black uppercase text-white text-sm">{r.name.replace(/-/g, " ")}</span>
                 </div>
 

@@ -101,7 +101,7 @@ export default function ExclusivesTab({ exclusives, caughtMap, onTogglePoke, onO
                         className="flex flex-1 items-center gap-3 cursor-pointer text-left overflow-hidden group relative"
                       >
                         <div className="w-10 h-10 bg-gray-950 rounded-xl border border-gray-800 flex items-center justify-center shrink-0 shadow-inner group-hover:border-[#00E5FF] transition-colors relative">
-                          <img src={enc.sprite_default} alt={enc.name} className={`w-8 h-8 object-contain rendering-pixelated ${!caught && "grayscale opacity-70"}`} />
+                          <img referrerPolicy="no-referrer"src={enc.sprite_default} alt={enc.name} className={`w-8 h-8 object-contain rendering-pixelated ${!caught && "grayscale opacity-70"}`} />
                           {!hasSlot && !caught && (
                             <div className="absolute -top-1 -right-1 w-3 h-3 bg-poke-yellow border-2 border-gray-950 rounded-full" title="Pokémon Extra / Post-Game"></div>
                           )}

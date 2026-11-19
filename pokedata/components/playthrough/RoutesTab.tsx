@@ -147,7 +147,7 @@ export default function RoutesTab({ routes, gameApiName, caughtMap, collectedIte
                             className="flex flex-1 items-center gap-3 cursor-pointer text-left overflow-hidden group relative"
                           >
                             <div className="w-10 h-10 bg-gray-950 rounded-xl border border-gray-800 flex items-center justify-center shrink-0 shadow-inner group-hover:border-[#00E5FF] transition-colors relative">
-                              <img src={enc.sprite_default} alt={enc.name} className={`w-8 h-8 object-contain rendering-pixelated ${!caught && "grayscale opacity-70"}`} />
+                              <img referrerPolicy="no-referrer"src={enc.sprite_default} alt={enc.name} className={`w-8 h-8 object-contain rendering-pixelated ${!caught && "grayscale opacity-70"}`} />
                               {!hasSlot && !caught && (
                                 <div className="absolute -top-1 -right-1 w-3 h-3 bg-poke-yellow border-2 border-gray-950 rounded-full" title="Pokémon Extra / Post-Game"></div>
                               )}
@@ -196,7 +196,7 @@ export default function RoutesTab({ routes, gameApiName, caughtMap, collectedIte
                                   </div>
                                   <div className={`w-8 h-8 bg-gray-900 border border-gray-800 rounded-lg flex items-center justify-center shrink-0 shadow-inner ${!isCollected && "grayscale opacity-60"}`}>
                                     {item.sprite ? (
-                                      <img src={item.sprite} alt={item.name} className="w-6 h-6 object-contain rendering-pixelated" />
+                                      <img referrerPolicy="no-referrer"src={item.sprite} alt={item.name} className="w-6 h-6 object-contain rendering-pixelated" />
                                     ) : <PackageOpen size={14} className="text-gray-700" />}
                                   </div>
                                   <div className="flex flex-col flex-1 min-w-0">

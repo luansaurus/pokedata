@@ -94,7 +94,7 @@ export default function Header({ onNavigate }: HeaderProps) {
             title={isLoggedIn ? "Editar Perfil" : "Entrar ou Criar Conta"}
           >
             {spriteUrl ? (
-              <img src={spriteUrl} className="w-8 h-8 rendering-pixelated drop-shadow-md" alt="fav" />
+              <img referrerPolicy="no-referrer"src={spriteUrl} className="w-8 h-8 rendering-pixelated drop-shadow-md" alt="fav" />
             ) : (
               <User size={20} strokeWidth={3} className="text-gray-500" />
             )}

@@ -180,7 +180,7 @@ export default function LandingPage() {
         <div className="max-w-5xl mx-auto px-5 py-2 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3 group">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/pokeball.png" alt="" className="w-9 h-9 group-hover:rotate-[20deg] transition-transform duration-300" />
+            <img referrerPolicy="no-referrer"src="/brand/pokeball.png" alt="" className="w-9 h-9 group-hover:rotate-[20deg] transition-transform duration-300" />
             <Wordmark className="text-[11px] sm:text-sm" />
           </Link>
 
@@ -371,7 +371,7 @@ export default function LandingPage() {
         <div className="max-w-5xl mx-auto px-5 flex flex-col items-center gap-2 text-center">
           <div className="flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/pokeball.png" alt="" className="w-5 h-5" />
+            <img referrerPolicy="no-referrer"src="/brand/pokeball.png" alt="" className="w-5 h-5" />
             <Wordmark className="text-[9px]" />
           </div>
           <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">{t.footerTagline}</p>

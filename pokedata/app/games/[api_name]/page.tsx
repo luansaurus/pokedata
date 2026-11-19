@@ -176,7 +176,7 @@ export default function GameDetailPage() {
             <div className="w-32 h-32 md:w-40 md:h-40 bg-gray-950 border-4 border-gray-900 rounded-2xl flex items-center justify-center shrink-0 shadow-inner relative overflow-hidden">
                <div className="absolute inset-0 bg-[linear-gradient(rgba(0,0,0,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(0,0,0,0.05)_1px,transparent_1px)] bg-[size:8px_8px] pointer-events-none opacity-50" />
                {game?.logo ? (
-                 <img src={game.logo} alt={game.title} className="max-w-[80%] max-h-[80%] object-contain drop-shadow-lg" />
+                 <img referrerPolicy="no-referrer"src={game.logo} alt={game.title} className="max-w-[80%] max-h-[80%] object-contain drop-shadow-lg" />
                ) : (
                  <Gamepad2 size={48} className="text-gray-700" />
                )}
@@ -254,7 +254,7 @@ export default function GameDetailPage() {
                           #{String(poke.entry).padStart(3, '0')}
                         </span>
                         {poke.sprite && (
-                          <img 
+                          <img referrerPolicy="no-referrer"
                             src={poke.sprite} 
                             alt={poke.name} 
                             loading="lazy"

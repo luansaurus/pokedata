@@ -229,7 +229,7 @@ useEffect(() => {
                 <div className="p-6 border-t-4 border-gray-950 bg-gray-900 grid grid-cols-3 sm:grid-cols-5 md:grid-cols-8 gap-3 animate-slide-down">
                   {typeReport.puros.map(p => (
                     <div key={p.id} className="bg-gray-950 border-2 border-gray-800 rounded-xl p-2 flex flex-col items-center gap-1">
-                      <img src={p.sprite_default} alt={p.name} className="w-12 h-12 object-contain rendering-pixelated" />
+                      <img referrerPolicy="no-referrer"src={p.sprite_default} alt={p.name} className="w-12 h-12 object-contain rendering-pixelated" />
                       <span className="text-[8px] font-black uppercase text-gray-400 truncate w-full text-center">{p.name.replace(/-/g, ' ')}</span>
                     </div>
                   ))}
@@ -263,7 +263,7 @@ useEffect(() => {
                       <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-10 gap-2">
                         {pokemons.map(p => (
                           <div key={p.id} className="bg-gray-950 border border-gray-800 rounded-lg p-1 flex flex-col items-center" title={p.form_name || p.name}>
-                            <img src={p.sprite_default} alt={p.name} className="w-10 h-10 object-contain rendering-pixelated" />
+                            <img referrerPolicy="no-referrer"src={p.sprite_default} alt={p.name} className="w-10 h-10 object-contain rendering-pixelated" />
                           </div>
                         ))}
                       </div>
@@ -306,7 +306,7 @@ useEffect(() => {
                         <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-10 gap-2">
                           {pokemons.map(p => (
                             <div key={p.id} className="bg-gray-950 border border-orange-900/50 rounded-lg p-1 flex flex-col items-center" title={p.form_name || p.name}>
-                              <img src={p.sprite_default} alt={p.name} className="w-10 h-10 object-contain rendering-pixelated" />
+                              <img referrerPolicy="no-referrer"src={p.sprite_default} alt={p.name} className="w-10 h-10 object-contain rendering-pixelated" />
                               <span className="text-[7px] text-orange-400 font-bold uppercase text-center mt-1 leading-tight truncate w-full px-1">
                                 {p.form_name ? p.form_name.replace(/-/g, ' ') : 'Alternativo'}
                               </span>

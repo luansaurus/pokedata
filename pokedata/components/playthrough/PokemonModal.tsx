@@ -116,7 +116,7 @@ export default function PokemonModal({ pokemonId, pokemonName, spriteUrl, gameAp
           <div className="flex justify-between items-start mb-6 border-b-4 border-gray-950 pb-4">
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 bg-gray-800 border-2 border-gray-950 rounded-xl overflow-hidden shadow-inner flex items-center justify-center shrink-0">
-                <img src={spriteUrl} alt={pokemonName} className="w-14 h-14 object-contain rendering-pixelated" />
+                <img referrerPolicy="no-referrer"src={spriteUrl} alt={pokemonName} className="w-14 h-14 object-contain rendering-pixelated" />
               </div>
               <div className="flex flex-col">
                 <span className="text-[10px] font-black uppercase tracking-widest text-gray-500 block leading-tight">Pokédex Data</span>

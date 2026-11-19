@@ -161,7 +161,7 @@ export default function ProfilePage() {
                     onClick={() => setSelectedId(p.id)}
                     className={`cursor-pointer rounded-lg border-2 p-1 transition-all flex flex-col items-center ${isSelected ? "bg-gray-700 border-[#00E5FF] scale-110 shadow-neo z-10" : "border-transparent hover:bg-gray-800"}`}
                   >
-                    <img src={spriteUrl} alt={p.name} className="w-full rendering-pixelated" loading="lazy" />
+                    <img referrerPolicy="no-referrer"src={spriteUrl} alt={p.name} className="w-full rendering-pixelated" loading="lazy" />
                   </div>
                 );
               })

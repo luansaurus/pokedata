@@ -399,7 +399,7 @@ export default function TeamAnalysis({ currentTeam }: TeamAnalysisProps) {
                   <div className="absolute top-1 right-1 bg-red-600 text-white text-[7px] font-black px-1.5 py-0.5 rounded-full border border-gray-950 z-10">4X</div>
                 )}
                 <div className={`flex items-center justify-center py-2.5 sm:py-3 border-b-4 border-gray-950 ${hasWeaknessWarning ? "bg-red-950/50" : "bg-gray-800"}`}>
-                  {tInfo?.icon && <img src={tInfo.icon} alt={result.type} title={result.type.toUpperCase()} className="w-5 h-5 sm:w-6 sm:h-6 drop-shadow-md rendering-pixelated" />}
+                  {tInfo?.icon && <img referrerPolicy="no-referrer"src={tInfo.icon} alt={result.type} title={result.type.toUpperCase()} className="w-5 h-5 sm:w-6 sm:h-6 drop-shadow-md rendering-pixelated" />}
                 </div>
                 <div className="flex w-full divide-x-4 divide-gray-950 flex-1">
                   <div className="flex-1 flex flex-col items-center justify-center py-2 bg-emerald-900/10 hover:bg-emerald-900/30 transition-colors" title="Resistências e Imunidades">
@@ -432,7 +432,7 @@ export default function TeamAnalysis({ currentTeam }: TeamAnalysisProps) {
               return (
                 <div key={result.type} className={`bg-gray-900 border-4 rounded-2xl flex flex-col transition-all shadow-neo overflow-hidden ${result.coverage ? "border-[#00E5FF]" : "border-gray-950"}`}>
                   <div className={`flex items-center justify-center py-2.5 sm:py-3 border-b-4 border-gray-950 ${result.coverage ? "bg-[#00E5FF]/20" : "bg-gray-800"}`}>
-                    {tInfo?.icon && <img src={tInfo.icon} alt={result.type} title={result.type.toUpperCase()} className={`w-5 h-5 sm:w-6 sm:h-6 drop-shadow-md rendering-pixelated ${!result.coverage ? "grayscale opacity-20" : ""}`} />}
+                    {tInfo?.icon && <img referrerPolicy="no-referrer"src={tInfo.icon} alt={result.type} title={result.type.toUpperCase()} className={`w-5 h-5 sm:w-6 sm:h-6 drop-shadow-md rendering-pixelated ${!result.coverage ? "grayscale opacity-20" : ""}`} />}
                   </div>
                   <div className={`flex flex-col items-center justify-center py-2.5 sm:py-3 flex-1 ${result.coverage ? "bg-gray-900" : "bg-gray-950/50"}`}>
                     {result.coverage ? (
@@ -477,7 +477,7 @@ export default function TeamAnalysis({ currentTeam }: TeamAnalysisProps) {
                     <div className="flex items-center gap-2 border-b-2 border-gray-800 pb-2 justify-between">
                       <div className="flex items-center gap-2 min-w-0">
                         {typeChart[fix.attackingType]?.icon && (
-                          <img src={typeChart[fix.attackingType].icon} alt={fix.attackingType} className="w-5 h-5 rendering-pixelated shrink-0" />
+                          <img referrerPolicy="no-referrer"src={typeChart[fix.attackingType].icon} alt={fix.attackingType} className="w-5 h-5 rendering-pixelated shrink-0" />
                         )}
                         <span className="text-xs font-black uppercase text-white tracking-wider truncate">
                           Dano de {fix.attackingType} {fix.extreme > 0 && <span className="text-red-500">(4X)</span>}
@@ -495,7 +495,7 @@ export default function TeamAnalysis({ currentTeam }: TeamAnalysisProps) {
                       <div className="flex flex-wrap gap-1.5">
                         {fix.suggestions.length > 0 ? fix.suggestions.map((s) => (
                           <span key={s} className="flex items-center gap-1.5 bg-gray-950 border-2 border-gray-800 rounded-lg px-2 py-1 shadow-inner">
-                            {typeChart[s]?.icon && <img src={typeChart[s].icon} alt={s} className="w-3.5 h-3.5 rendering-pixelated" />}
+                            {typeChart[s]?.icon && <img referrerPolicy="no-referrer"src={typeChart[s].icon} alt={s} className="w-3.5 h-3.5 rendering-pixelated" />}
                             <span className="text-[9px] font-black uppercase text-white tracking-wide">{s}</span>
                           </span>
                         )) : <span className="text-[10px] text-gray-600 font-black uppercase">Sem resistências diretas</span>}
@@ -523,7 +523,7 @@ export default function TeamAnalysis({ currentTeam }: TeamAnalysisProps) {
                   <div key={gap.defenderType} className="bg-gray-900 border-4 border-gray-950 rounded-2xl p-4 shadow-neo flex flex-col gap-3 min-w-0">
                     <div className="flex items-center gap-2 border-b-2 border-gray-800 pb-2">
                       {typeChart[gap.defenderType]?.icon && (
-                        <img src={typeChart[gap.defenderType].icon} alt={gap.defenderType} className="w-5 h-5 rendering-pixelated shrink-0" />
+                        <img referrerPolicy="no-referrer"src={typeChart[gap.defenderType].icon} alt={gap.defenderType} className="w-5 h-5 rendering-pixelated shrink-0" />
                       )}
                       <span className="text-xs font-black uppercase text-white tracking-wider truncate">
                         Ponto Cego vs {gap.defenderType}
@@ -537,7 +537,7 @@ export default function TeamAnalysis({ currentTeam }: TeamAnalysisProps) {
                       <div className="flex flex-wrap gap-1.5">
                         {gap.suggestions.map((s) => (
                           <span key={s} className="flex items-center gap-1.5 bg-gray-950 border-2 border-gray-800 rounded-lg px-2 py-1 shadow-inner">
-                            {typeChart[s]?.icon && <img src={typeChart[s].icon} alt={s} className="w-3.5 h-3.5 rendering-pixelated" />}
+                            {typeChart[s]?.icon && <img referrerPolicy="no-referrer"src={typeChart[s].icon} alt={s} className="w-3.5 h-3.5 rendering-pixelated" />}
                             <span className="text-[9px] font-black uppercase text-white tracking-wide">{s}</span>
                           </span>
                         ))}

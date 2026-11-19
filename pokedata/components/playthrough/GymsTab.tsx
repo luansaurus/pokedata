@@ -91,7 +91,7 @@ export default function GymsTab({ trainers, defeatedTrainers, onToggleTrainer }:
                             isDefeated ? "border-emerald-500 bg-emerald-900/50" : "border-gray-950 bg-gray-900"
                           }`}>
                             {trainer.sprite_url ? (
-                              <img src={trainer.sprite_url} alt={trainer.name} className={`h-full object-cover rendering-pixelated transition-all ${isDefeated ? "scale-110 drop-shadow-[0_0_10px_rgba(52,211,153,0.8)]" : "opacity-90"}`} />
+                              <img referrerPolicy="no-referrer"src={trainer.sprite_url} alt={trainer.name} className={`h-full object-cover rendering-pixelated transition-all ${isDefeated ? "scale-110 drop-shadow-[0_0_10px_rgba(52,211,153,0.8)]" : "opacity-90"}`} />
                             ) : (
                               <Swords size={32} className="text-gray-700" />
                             )}

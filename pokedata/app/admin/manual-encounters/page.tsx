@@ -103,7 +103,7 @@ export default function ManualEncountersAdminPage() {
             {rows.map((r) => (
               <div key={r.id} className="flex items-center gap-4 bg-gray-800 border-4 border-gray-950 rounded-2xl p-4 shadow-neo">
                 {r.pokemon?.sprite_default && (
-                  <img src={r.pokemon.sprite_default} alt="" className="w-12 h-12 object-contain shrink-0" />
+                  <img referrerPolicy="no-referrer"src={r.pokemon.sprite_default} alt="" className="w-12 h-12 object-contain shrink-0" />
                 )}
                 <div className="flex-1 min-w-0">
                   <p className="font-black text-white capitalize truncate">{r.pokemon?.name} <span className="text-gray-500 text-xs">· {r.games?.title}</span></p>
@@ -212,7 +212,7 @@ function AddManualEncounterModal({ onClose, onSaved }: { onClose: () => void; on
                       onClick={() => { setSelectedPokemon(p); setPokemonQuery(""); setPokemonResults([]); }}
                       className="w-full flex items-center gap-2 p-2 hover:bg-gray-800 text-left"
                     >
-                      {p.sprite_default && <img src={p.sprite_default} className="w-6 h-6" alt="" />}
+                      {p.sprite_default && <img referrerPolicy="no-referrer"src={p.sprite_default} className="w-6 h-6" alt="" />}
                       <span className="text-sm text-white capitalize">{p.name}</span>
                     </button>
                   ))}
@@ -222,7 +222,7 @@ function AddManualEncounterModal({ onClose, onSaved }: { onClose: () => void; on
           ) : (
             <div className="flex items-center justify-between bg-gray-900 border-2 border-gray-700 rounded-xl px-3 py-2">
               <span className="text-sm text-white capitalize flex items-center gap-2">
-                {selectedPokemon.sprite_default && <img src={selectedPokemon.sprite_default} className="w-6 h-6" alt="" />}
+                {selectedPokemon.sprite_default && <img referrerPolicy="no-referrer"src={selectedPokemon.sprite_default} className="w-6 h-6" alt="" />}
                 {selectedPokemon.name}
               </span>
               <button onClick={() => setSelectedPokemon(null)} className="text-gray-400 hover:text-white"><X size={16} /></button>

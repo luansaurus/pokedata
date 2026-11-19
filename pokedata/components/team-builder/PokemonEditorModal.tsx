@@ -239,7 +239,7 @@ const handleAutoFillMoves = async () => {
                     <div className="flex items-center gap-4 bg-gray-900 border-4 border-gray-950 rounded-2xl p-4 shadow-neo">
                       <div className="w-14 h-14 bg-gray-800 border-2 border-gray-950 rounded-full flex items-center justify-center shadow-inner shrink-0">
                         {selectedItem.sprite ? (
-                          <img src={selectedItem.sprite} alt={selectedItem.name} className="w-10 h-10 object-contain rendering-pixelated" />
+                          <img referrerPolicy="no-referrer"src={selectedItem.sprite} alt={selectedItem.name} className="w-10 h-10 object-contain rendering-pixelated" />
                         ) : (
                           <Package size={22} className="text-gray-500" />
                         )}

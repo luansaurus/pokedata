@@ -122,7 +122,7 @@ export default function Items() {
               {/* Ícone do Item */}
               <div className="w-14 h-14 bg-gray-950 border-4 border-gray-800 rounded-xl flex items-center justify-center shrink-0 shadow-inner relative">
                 {item.sprite ? (
-                  <img src={item.sprite} alt={item.name} className="w-8 h-8 object-contain rendering-pixelated" />
+                  <img referrerPolicy="no-referrer"src={item.sprite} alt={item.name} className="w-8 h-8 object-contain rendering-pixelated" />
                 ) : (
                   <Package className="text-gray-600" size={24} />
                 )}

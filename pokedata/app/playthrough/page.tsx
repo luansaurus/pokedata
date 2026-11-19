@@ -74,7 +74,7 @@ export default function PlaythroughHub() {
               <div className="bg-gradient-to-r from-gray-800 to-gray-900 border-4 border-[#00E5FF] rounded-3xl p-5 sm:p-8 shadow-[8px_8px_0px_0px_rgba(0,229,255,1)] hover:translate-x-1 hover:-translate-y-1 hover:shadow-[12px_12px_0px_0px_rgba(0,229,255,1)] transition-all duration-300 group flex items-center justify-between cursor-pointer">
                 <div className="flex items-center gap-4 sm:gap-6">
                   {lastGameObj.logo ? (
-                    <img src={lastGameObj.logo} alt={lastGameObj.title} className="w-20 sm:w-32 object-contain drop-shadow-md group-hover:scale-110 transition-transform" />
+                    <img referrerPolicy="no-referrer"src={lastGameObj.logo} alt={lastGameObj.title} className="w-20 sm:w-32 object-contain drop-shadow-md group-hover:scale-110 transition-transform" />
                   ) : (
                     <div className="w-20 h-20 bg-gray-950 rounded-xl flex items-center justify-center border-2 border-gray-800">
                       <Gamepad2 size={32} className="text-gray-600" />
@@ -122,7 +122,7 @@ export default function PlaythroughHub() {
                       {/* Logo + Título Embaixo */}
                       <div className="flex flex-col items-center justify-center mb-4 min-h-[100px]">
                         {game.logo && (
-                          <img 
+                          <img referrerPolicy="no-referrer"
                             src={game.logo} 
                             alt={game.title} 
                             className="max-h-16 w-auto object-contain drop-shadow-md group-hover:scale-110 transition-transform duration-300 mb-3" 

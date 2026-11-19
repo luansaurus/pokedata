@@ -120,7 +120,7 @@ export default function ItemSelectorModal({ selectedFormat, onClose, onSelect }:
                 >
                   <div className="w-14 h-14 bg-gray-950 border-2 border-gray-800 rounded-xl flex items-center justify-center shadow-inner mb-3 group-hover:bg-gray-900 transition-colors p-2">
                     {item.sprite ? (
-                      <img src={item.sprite} alt={item.name} className="w-full h-full object-contain rendering-pixelated group-hover:scale-110 transition-transform drop-shadow-md" loading="lazy" />
+                      <img referrerPolicy="no-referrer"src={item.sprite} alt={item.name} className="w-full h-full object-contain rendering-pixelated group-hover:scale-110 transition-transform drop-shadow-md" loading="lazy" />
                     ) : (
                       <Package size={24} className="text-gray-600" />
                     )}

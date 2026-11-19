@@ -60,7 +60,7 @@ export default function MoveSlot({ move, onClick, onRemove }: any) {
         <div className="flex items-center gap-2">
           {moveDetails.type?.icon && (
             <div className="w-7 h-7 bg-gray-950/40 rounded-full border-2 border-gray-950 shadow-inner flex items-center justify-center p-1.5 shrink-0">
-              <img src={moveDetails.type.icon} alt={moveDetails.type.name} className="w-full h-full drop-shadow-md rendering-pixelated" />
+              <img referrerPolicy="no-referrer"src={moveDetails.type.icon} alt={moveDetails.type.name} className="w-full h-full drop-shadow-md rendering-pixelated" />
             </div>
           )}
           <span className="font-black text-white uppercase tracking-widest text-[11px] sm:text-xs drop-shadow-md leading-tight max-w-[120px] truncate">

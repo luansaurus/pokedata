@@ -247,7 +247,7 @@ export default function TeamSlot({ pokemon, mechanicsEnabled, selectedFormat = "
       if (!typeInfo) return null;
       return (
         <div key={t} className="w-5 h-5 rounded-full p-1 flex items-center justify-center border-2 border-gray-950 shadow-inner" style={{ backgroundColor: typeInfo.color }} title={t}>
-          <img src={typeInfo.icon} alt={t} className="w-full h-full drop-shadow-sm rendering-pixelated" />
+          <img referrerPolicy="no-referrer"src={typeInfo.icon} alt={t} className="w-full h-full drop-shadow-sm rendering-pixelated" />
         </div>
       );
     });
@@ -278,7 +278,7 @@ export default function TeamSlot({ pokemon, mechanicsEnabled, selectedFormat = "
               className={`p-1 rounded-full transition-all border-2 ${activeForm === availableMegaForms[0] ? "bg-purple-900 border-purple-500 shadow-neo" : "bg-gray-900 border-gray-800 hover:border-gray-500"}`}
               title="Alternar Mega Evolução"
             >
-              <img src={MEGA_ICON_URL} className={`w-4 h-4 drop-shadow-md transition-all rendering-pixelated ${activeForm === availableMegaForms[0] ? "opacity-100" : "opacity-40 grayscale"}`} alt="Mega" />
+              <img referrerPolicy="no-referrer"src={MEGA_ICON_URL} className={`w-4 h-4 drop-shadow-md transition-all rendering-pixelated ${activeForm === availableMegaForms[0] ? "opacity-100" : "opacity-40 grayscale"}`} alt="Mega" />
             </button>
           )}
 
@@ -293,7 +293,7 @@ export default function TeamSlot({ pokemon, mechanicsEnabled, selectedFormat = "
                 title={`Mega ${suffix}`}
               >
                 <div className={`p-1 rounded-full transition-all border-2 ${isActive ? "bg-purple-900 border-purple-500 shadow-neo" : "bg-gray-900 border-gray-800 hover:border-gray-500"}`}>
-                  <img src={MEGA_ICON_URL} className={`w-4 h-4 drop-shadow-md transition-all rendering-pixelated ${isActive ? "opacity-100" : "opacity-40 grayscale"}`} alt="Mega" />
+                  <img referrerPolicy="no-referrer"src={MEGA_ICON_URL} className={`w-4 h-4 drop-shadow-md transition-all rendering-pixelated ${isActive ? "opacity-100" : "opacity-40 grayscale"}`} alt="Mega" />
                 </div>
                 <span className={`text-[7px] font-black leading-none ${isActive ? "text-purple-300" : "text-gray-600"}`}>
                   {suffix}
@@ -308,7 +308,7 @@ export default function TeamSlot({ pokemon, mechanicsEnabled, selectedFormat = "
               className={`p-1 rounded-full transition-all border-2 ${activeForm === "gmax" ? "bg-red-900 border-poke-red shadow-neo" : "bg-gray-900 border-gray-800 hover:border-gray-500"}`}
               title="Alternar Gigantamax"
             >
-              <img src={GMAX_ICON_URL} className={`w-4 h-4 drop-shadow-md transition-all rendering-pixelated ${activeForm === "gmax" ? "opacity-100" : "opacity-40 grayscale"}`} alt="Gmax" />
+              <img referrerPolicy="no-referrer"src={GMAX_ICON_URL} className={`w-4 h-4 drop-shadow-md transition-all rendering-pixelated ${activeForm === "gmax" ? "opacity-100" : "opacity-40 grayscale"}`} alt="Gmax" />
             </button>
           )}
         </div>
@@ -329,7 +329,7 @@ export default function TeamSlot({ pokemon, mechanicsEnabled, selectedFormat = "
           {loading ? (
             <Loader2 className="w-12 h-12 text-gray-600 animate-spin" />
           ) : (
-            <img src={sprite} alt={pokemon.name} className="w-20 h-20 object-contain rendering-pixelated drop-shadow-xl transition-transform hover:scale-110" />
+            <img referrerPolicy="no-referrer"src={sprite} alt={pokemon.name} className="w-20 h-20 object-contain rendering-pixelated drop-shadow-xl transition-transform hover:scale-110" />
           )}
         </div>
 
@@ -370,7 +370,7 @@ export default function TeamSlot({ pokemon, mechanicsEnabled, selectedFormat = "
                 title={itemInfo?.effect || heldItemName}
               >
                 {itemInfo?.sprite ? (
-                  <img src={itemInfo.sprite} alt={heldItemName} className="w-4 h-4 object-contain rendering-pixelated shrink-0" />
+                  <img referrerPolicy="no-referrer"src={itemInfo.sprite} alt={heldItemName} className="w-4 h-4 object-contain rendering-pixelated shrink-0" />
                 ) : (
                   <Package size={11} className="text-poke-yellow shrink-0" />
                 )}

@@ -122,14 +122,14 @@ export default function PokemonInfo({
         
         {activeForm === "mega" && (
           <div className="absolute top-3 left-3 bg-gray-950 rounded-full p-1 border-2 border-purple-500 shadow-sm z-10">
-             <img src="https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png" className="w-5 h-5 rendering-pixelated" alt="Mega" />
+             <img referrerPolicy="no-referrer"src="https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png" className="w-5 h-5 rendering-pixelated" alt="Mega" />
           </div>
         )}
         
         {loadingSprite ? (
           <Loader2 className="w-12 h-12 text-gray-500 animate-spin" />
         ) : (
-          <img src={sprite} alt={pokemon.name} className="w-36 h-36 sm:w-44 sm:h-44 object-contain rendering-pixelated drop-shadow-2xl animate-fade-in transition-transform hover:scale-110 relative z-10" />
+          <img referrerPolicy="no-referrer"src={sprite} alt={pokemon.name} className="w-36 h-36 sm:w-44 sm:h-44 object-contain rendering-pixelated drop-shadow-2xl animate-fade-in transition-transform hover:scale-110 relative z-10" />
         )}
       </div>
 
@@ -147,7 +147,7 @@ export default function PokemonInfo({
             onClick={() => setActiveForm(activeForm === "mega" ? "base" : "mega")} 
             className={`flex-1 py-3 rounded-xl border-4 border-gray-950 font-black text-[11px] uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-neo active:translate-y-1 active:shadow-none ${activeForm === "mega" ? "bg-purple-600 text-white" : "bg-gray-400 text-gray-700 hover:bg-gray-300"}`}
           >
-            <img src="https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png" className={`w-4 h-4 rendering-pixelated ${activeForm !== "mega" && "grayscale opacity-60"}`} alt="M" /> MEGA
+            <img referrerPolicy="no-referrer"src="https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png" className={`w-4 h-4 rendering-pixelated ${activeForm !== "mega" && "grayscale opacity-60"}`} alt="M" /> MEGA
           </button>
         )}
       </div>

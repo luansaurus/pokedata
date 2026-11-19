@@ -376,12 +376,12 @@ function EvoNode({ poke, depth, activePokemon, accentColor, onChangePokemon }: a
               title={regionLabel}
               className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-gray-950 border-2 border-white shadow-md flex items-center justify-center overflow-hidden"
             >
-              <img src={regionBadgeIcon} alt={regionLabel} className="w-4 h-4 object-contain" />
+              <img referrerPolicy="no-referrer"src={regionBadgeIcon} alt={regionLabel} className="w-4 h-4 object-contain" />
             </div>
           )}
 
           <div className={`w-16 h-16 rounded-full flex items-center justify-center border-2 border-gray-950 shadow-inner transition-colors ${isActive ? "bg-gray-900" : "bg-gray-300 group-hover:bg-gray-200"}`}>
-            <img src={poke.sprite_default} alt={poke.name} className="w-14 h-14 object-contain drop-shadow-md group-hover:scale-110 transition-transform rendering-pixelated" loading="lazy" />
+            <img referrerPolicy="no-referrer"src={poke.sprite_default} alt={poke.name} className="w-14 h-14 object-contain drop-shadow-md group-hover:scale-110 transition-transform rendering-pixelated" loading="lazy" />
           </div>
           <span className={`text-[9px] font-black uppercase tracking-wider w-full text-center px-1 py-0.5 rounded leading-[1.1] line-clamp-2 break-words ${isActive ? "text-white" : "text-gray-950"}`}>
             {poke.name.replace(/-/g, " ")}
@@ -405,7 +405,7 @@ function EvoNode({ poke, depth, activePokemon, accentColor, onChangePokemon }: a
                       : "border-gray-950 bg-gray-800 hover:scale-105"
                   }`}
                 >
-                  <img src={alt.sprite_default} alt={alt.name} className="w-7 h-7 object-contain rendering-pixelated" />
+                  <img referrerPolicy="no-referrer"src={alt.sprite_default} alt={alt.name} className="w-7 h-7 object-contain rendering-pixelated" />
                   <img
                     src={mechanicIcon}
                     alt={isGmax ? "Gigantamax" : "Mega Evolution"}

@@ -85,7 +85,7 @@ export default function GamesListPage() {
                         <div className="h-32 bg-gray-950 border-2 border-gray-900 rounded-2xl flex items-center justify-center p-4 mb-4 shadow-inner relative overflow-hidden group-hover:border-[#00E5FF]/50 transition-colors">
                           <div className="absolute inset-0 bg-[linear-gradient(rgba(0,0,0,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(0,0,0,0.05)_1px,transparent_1px)] bg-[size:8px_8px] pointer-events-none opacity-50" />
                           {game.logo ? (
-                            <img src={game.logo} alt={game.title} className="max-h-full max-w-full object-contain drop-shadow-md group-hover:scale-110 transition-transform" />
+                            <img referrerPolicy="no-referrer"src={game.logo} alt={game.title} className="max-h-full max-w-full object-contain drop-shadow-md group-hover:scale-110 transition-transform" />
                           ) : (
                             <span className="font-black text-white uppercase tracking-widest text-center">{game.title}</span>
                           )}

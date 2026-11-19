@@ -103,7 +103,7 @@ export default function ItemsTab({ items, collectedItems, onToggleItem }: Props)
                             </div>
                             <div className={`w-10 h-10 bg-gray-900 border border-gray-800 rounded-lg flex items-center justify-center shrink-0 shadow-inner ${!isCollected && "grayscale opacity-60"}`}>
                               {item.sprite ? (
-                                <img src={item.sprite} alt={item.name} className="w-8 h-8 object-contain rendering-pixelated" />
+                                <img referrerPolicy="no-referrer"src={item.sprite} alt={item.name} className="w-8 h-8 object-contain rendering-pixelated" />
                               ) : (
                                 <PackageOpen size={16} className="text-gray-700" />
                               )}

@@ -143,7 +143,7 @@ export default function OrganizerList({ onSelect, onCreateNew }: Props) {
               <button onClick={() => onSelect(s.id)} className="flex-1 text-left flex items-start gap-4 min-w-0">
                 <div className="w-14 h-14 bg-gray-950 border-2 border-gray-800 rounded-xl flex items-center justify-center shrink-0 shadow-inner group-hover:border-[#00E5FF] transition-colors p-2 relative overflow-hidden">
                   {logoUrl ? (
-                    <img src={logoUrl} alt="Logo" className="w-full h-full object-contain rendering-pixelated drop-shadow-md group-hover:scale-110 transition-transform" />
+                    <img referrerPolicy="no-referrer"src={logoUrl} alt="Logo" className="w-full h-full object-contain rendering-pixelated drop-shadow-md group-hover:scale-110 transition-transform" />
                   ) : (
                     <Database size={24} className="text-[#00E5FF]" />
                   )}

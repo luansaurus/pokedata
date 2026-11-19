@@ -99,7 +99,7 @@ export default function BoxSearch({ boxes, onJumpToBox, onJumpToSlot }: Props) {
               className="w-full flex items-center gap-4 bg-gray-900 hover:bg-gray-800 border-2 border-transparent hover:border-[#00E5FF] rounded-2xl p-2 text-left transition-all group"
             >
               <div className="w-12 h-12 bg-gray-950 border-2 border-gray-800 rounded-xl flex items-center justify-center shadow-inner group-hover:border-[#00E5FF] transition-colors">
-                {r.sprite && <img src={r.sprite} alt={r.name} className="w-10 h-10 object-contain rendering-pixelated drop-shadow-md group-hover:scale-110 transition-transform" />}
+                {r.sprite && <img referrerPolicy="no-referrer"src={r.sprite} alt={r.name} className="w-10 h-10 object-contain rendering-pixelated drop-shadow-md group-hover:scale-110 transition-transform" />}
               </div>
               <div className="flex-1 overflow-hidden">
                 <p className="text-xs font-black text-white uppercase tracking-widest truncate">

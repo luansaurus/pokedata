@@ -178,7 +178,7 @@ export default function PokemonMoves({ movesData, dbGames, accentColor, pokemonD
             <div className="flex items-center gap-2">
               {m.type.icon && (
                 <div className="w-6 h-6 bg-gray-950/40 rounded-full border-2 border-gray-950 shadow-inner flex items-center justify-center p-1 shrink-0">
-                  <img src={m.type.icon} alt={m.type.name} className="w-4 h-4 drop-shadow-md" />
+                  <img referrerPolicy="no-referrer"src={m.type.icon} alt={m.type.name} className="w-4 h-4 drop-shadow-md" />
                 </div>
               )}
               <span className="font-black text-sm uppercase tracking-wider drop-shadow-md leading-tight">

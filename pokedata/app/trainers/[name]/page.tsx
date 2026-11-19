@@ -90,7 +90,7 @@ export default function TrainerDetailPage() {
         <div className="bg-[#00E5FF] border-4 border-gray-950 p-6 rounded-3xl shadow-[6px_6px_0px_rgba(0,0,0,1)] mb-8 flex flex-col sm:flex-row items-center gap-6">
           <div className="bg-gray-900 rounded-2xl w-28 h-28 flex items-center justify-center border-4 border-gray-950 shadow-inner overflow-hidden shrink-0">
             {active.sprite_url ? (
-              <img src={active.sprite_url} alt={active.name} className="w-full h-full object-contain rendering-pixelated" />
+              <img referrerPolicy="no-referrer"src={active.sprite_url} alt={active.name} className="w-full h-full object-contain rendering-pixelated" />
             ) : (
               <ShieldQuestion className="text-gray-600" size={48} />
             )}
@@ -150,7 +150,7 @@ export default function TrainerDetailPage() {
       
       {/* Área da Imagem */}
       <div className="bg-gray-900 rounded-full w-16 h-16 flex items-center justify-center border-4 border-gray-950 shadow-inner mb-3 shrink-0">
-        <img src={tp.pokemon?.sprite_default} alt={tp.pokemon?.name} className="w-12 h-12 object-contain rendering-pixelated" />
+        <img referrerPolicy="no-referrer"src={tp.pokemon?.sprite_default} alt={tp.pokemon?.name} className="w-12 h-12 object-contain rendering-pixelated" />
       </div>
       
       {/* Nome e Level */}
@@ -196,7 +196,7 @@ export default function TrainerDetailPage() {
                 <span className="text-[9px] font-black uppercase text-gray-950 truncate max-w-[85%] pr-1">
                   {m.move?.name?.replace(/-/g, " ")}
                 </span>
-                <img 
+                <img referrerPolicy="no-referrer"
                   src={moveTypeInfo.icon} 
                   alt={typeName} 
                   className="w-4 h-4 shrink-0 drop-shadow-[1px_1px_0px_rgba(0,0,0,0.5)]" 
@@ -228,7 +228,7 @@ export default function TrainerDetailPage() {
             <div className="flex flex-wrap gap-3">
               {typeAdvice.map((adv) => (
                 <div key={adv.attackType} className="flex items-center gap-2 bg-white border-4 border-gray-950 rounded-xl px-4 py-2 shadow-[4px_4px_0px_rgba(0,0,0,1)]">
-                  {typeChart[adv.attackType]?.icon && <img src={typeChart[adv.attackType].icon} className="w-6 h-6 rendering-pixelated" alt={adv.attackType} />}
+                  {typeChart[adv.attackType]?.icon && <img referrerPolicy="no-referrer"src={typeChart[adv.attackType].icon} className="w-6 h-6 rendering-pixelated" alt={adv.attackType} />}
                   <span className="text-xs font-black uppercase text-gray-950">{adv.attackType}</span>
                   <span className="text-[10px] text-white bg-gray-950 px-2 py-0.5 rounded-md font-black uppercase ml-1">
                     Atinge {adv.count}

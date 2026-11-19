@@ -11,7 +11,7 @@ export default function TrainerTeamModal({ trainer, onClose }: { trainer: any; o
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 bg-gray-800 border-2 border-gray-950 rounded-full overflow-hidden shadow-inner flex items-center justify-center">
               {trainer.sprite_url ? (
-                <img src={trainer.sprite_url} alt={trainer.name} className="h-full object-cover rendering-pixelated" />
+                <img referrerPolicy="no-referrer"src={trainer.sprite_url} alt={trainer.name} className="h-full object-cover rendering-pixelated" />
               ) : <Swords size={24} className="text-gray-600" />}
             </div>
             <div>
@@ -46,7 +46,7 @@ export default function TrainerTeamModal({ trainer, onClose }: { trainer: any; o
                       Lv.{tp.level}
                     </span>
                     {tp.pokemon.sprite_default ? (
-                      <img src={tp.pokemon.sprite_default} alt={tp.pokemon.name} className="w-16 h-16 object-contain rendering-pixelated" />
+                      <img referrerPolicy="no-referrer"src={tp.pokemon.sprite_default} alt={tp.pokemon.name} className="w-16 h-16 object-contain rendering-pixelated" />
                     ) : <span className="text-gray-700 font-black">?</span>}
                   </div>
 

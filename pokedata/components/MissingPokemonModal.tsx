@@ -91,7 +91,7 @@ export default function MissingPokemonModal({ isOpen, onClose, boxes, onJumpToSl
                   <div className="flex items-center gap-3 md:gap-4">
                     <div className="w-12 h-12 bg-gray-950 border-2 border-gray-800 rounded-xl flex items-center justify-center overflow-hidden shrink-0 shadow-inner group-hover:border-[#00E5FF]/50 transition-colors">
                       {sprite && (
-                        <img 
+                        <img referrerPolicy="no-referrer"
                           src={sprite} 
                           alt={item.slot.pokemon?.name} 
                           className="w-10 h-10 object-contain rendering-pixelated group-hover:scale-110 transition-transform opacity-70 grayscale group-hover:grayscale-0 group-hover:opacity-100" 

@@ -77,12 +77,12 @@ useEffect(() => {
                 <div className="absolute top-2 left-2 flex gap-1 z-10">
                   {p.has_mega && championsMechanics.mega && (
                     <div className="bg-gray-950 border-2 border-purple-500 rounded-full p-1 shadow-sm">
-                      <img src="https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png" className="w-3.5 h-3.5 rendering-pixelated" alt="Mega" title="Possui Mega Evolução" />
+                      <img referrerPolicy="no-referrer"src="https://archives.bulbagarden.net/media/upload/c/cd/Mega_Evolution_key_stone_icon.png" className="w-3.5 h-3.5 rendering-pixelated" alt="Mega" title="Possui Mega Evolução" />
                     </div>
                   )}
                   {p.has_gmax && championsMechanics.gmax && (
                     <div className="bg-gray-950 border-2 border-red-500 rounded-full p-1 shadow-sm">
-                      <img src="https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/f/e8ddc4da-23dd-4502-b65b-378c9cfe5efa/dffv4gc-26ecc0c6-34dd-49ec-a93a-7360dd5a95fc.png/v1/fill/w_1280,h_1280/gigantamax_icon_by_jormxdos_dffv4gc-fullview.png?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1cm46YXBwOjdlMGQxODg5ODIyNjQzNzNhNWYwZDQxNWVhMGQyNmUwIiwiaXNzIjoidXJuOmFwcDo3ZTBkMTg4OTgyMjY0MzczYTVmMGQ0MTVlYTBkMjZlMCIsIm9iaiI6W1t7ImhlaWdodCI6Ijw9MTI4MCIsInBhdGgiOiIvZi9lOGRkYzRkYS0yM2RkLTQ1MDItYjY1Yi0zNzhjOWNmZTVlZmEvZGZmdjRnYy0yNmVjYzBjNi0zNGRkLTQ5ZWMtYTkzYS03MzYwZGQ1YTk1ZmMucG5nIiwid2lkdGgiOiI8PTEyODAifV1dLCJhdWQiOlsidXJuOnNlcnZpY2U6aW1hZ2Uub3BlcmF0aW9ucyJdfQ.upz_uLqCRF7S-DJzDuL5PH6jled4GkiHebFWE0-fMSM" className="w-3.5 h-3.5 rendering-pixelated" alt="Gmax" title="Possui Gigantamax" />
+                      <img referrerPolicy="no-referrer"src="https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/f/e8ddc4da-23dd-4502-b65b-378c9cfe5efa/dffv4gc-26ecc0c6-34dd-49ec-a93a-7360dd5a95fc.png/v1/fill/w_1280,h_1280/gigantamax_icon_by_jormxdos_dffv4gc-fullview.png?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1cm46YXBwOjdlMGQxODg5ODIyNjQzNzNhNWYwZDQxNWVhMGQyNmUwIiwiaXNzIjoidXJuOmFwcDo3ZTBkMTg4OTgyMjY0MzczYTVmMGQ0MTVlYTBkMjZlMCIsIm9iaiI6W1t7ImhlaWdodCI6Ijw9MTI4MCIsInBhdGgiOiIvZi9lOGRkYzRkYS0yM2RkLTQ1MDItYjY1Yi0zNzhjOWNmZTVlZmEvZGZmdjRnYy0yNmVjYzBjNi0zNGRkLTQ5ZWMtYTkzYS03MzYwZGQ1YTk1ZmMucG5nIiwid2lkdGgiOiI8PTEyODAifV1dLCJhdWQiOlsidXJuOnNlcnZpY2U6aW1hZ2Uub3BlcmF0aW9ucyJdfQ.upz_uLqCRF7S-DJzDuL5PH6jled4GkiHebFWE0-fMSM" className="w-3.5 h-3.5 rendering-pixelated" alt="Gmax" title="Possui Gigantamax" />
                     </div>
                   )}
                 </div>
@@ -92,7 +92,7 @@ useEffect(() => {
                 )}
 
                 <div className="bg-gray-950 rounded-xl p-2 w-full flex justify-center border-2 border-gray-950 mb-3 shadow-inner">
-                  <img src={p.sprite_default} alt={p.name} className="w-16 h-16 object-contain rendering-pixelated" loading="lazy" />
+                  <img referrerPolicy="no-referrer"src={p.sprite_default} alt={p.name} className="w-16 h-16 object-contain rendering-pixelated" loading="lazy" />
                 </div>
                 <span className="font-black uppercase tracking-wider text-xs text-center truncate w-full text-white">
                   {p.name.replace(/-/g, " ")}

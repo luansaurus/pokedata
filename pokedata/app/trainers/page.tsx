@@ -148,7 +148,7 @@ export default function TrainersPage() {
                             {/* Ajustado: Removido o scale e o overflow-hidden restrito para não cortar as sprites */}
                             <div className="bg-gray-900 rounded-xl w-24 h-24 flex items-center justify-center border-4 border-gray-950 mb-3 group-hover:bg-gray-700 transition-colors">
                               {t.sprite_url ? (
-                                <img 
+                                <img referrerPolicy="no-referrer"
                                   src={t.sprite_url} 
                                   alt={t.name} 
                                   className="w-20 h-20 object-contain rendering-pixelated" 

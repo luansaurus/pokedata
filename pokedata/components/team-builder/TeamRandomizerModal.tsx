@@ -256,7 +256,7 @@ const handleRandomize = async () => {
                         {types.map(t => (
                             <button key={t.id} onClick={() => setFilters({...filters, type_id: filters.type_id === t.id ? null : t.id})} 
                                 className={`p-2 rounded-lg border-4 transition-all ${filters.type_id === t.id ? "border-[#00E5FF] bg-gray-900 shadow-neo" : "border-gray-950 bg-gray-900"} active:translate-y-0.5`}>
-                                <img src={t.icon} className="w-5 h-5 mx-auto" />
+                                <img referrerPolicy="no-referrer"src={t.icon} className="w-5 h-5 mx-auto" />
                             </button>
                         ))}
                     </div>

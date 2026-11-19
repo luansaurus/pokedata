@@ -336,7 +336,7 @@ export default function PokemonDetailPage({ params }: { params: Promise<{ pokemo
 
                     <div className="flex-1 bg-white border-2 border-gray-400 rounded flex items-center justify-center relative overflow-hidden group min-h-[200px]">
                        <div className="absolute top-[-50%] left-[-50%] w-[200%] h-[200%] bg-gradient-to-br from-white/40 via-transparent to-transparent -rotate-45 pointer-events-none"></div>
-                       <img src={getActiveSprite()} alt={data.name} className="w-48 h-48 object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.4)] group-hover:scale-105 transition-transform relative z-10" />
+                       <img referrerPolicy="no-referrer"src={getActiveSprite()} alt={data.name} className="w-48 h-48 object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.4)] group-hover:scale-105 transition-transform relative z-10" />
                        {isShiny && <Sparkles size={24} className="absolute top-4 right-4 text-poke-yellow animate-spin-slow z-20 drop-shadow-md" />}
                     </div>
 
